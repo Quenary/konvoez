@@ -1,0 +1,68 @@
+@if (activeMessage(); as msg) {
+  <div class="pinned-banner">
+    <button
+      type="button"
+      class="pinned-banner-main"
+      (click)="jumpClick.emit()">
+      <div
+        class="pinned-banner-indicator"
+        aria-hidden="true">
+        @for (seg of segments(); track seg.index) {
+          <span
+            class="pinned-banner-segment"
+            [class.pinned-banner-segment--active]="seg.active"></span>
+        }
+      </div>
+
+      @if (thumbnailUrl(); as thumb) {
+        <img
+          class="pinned-banner-thumb"
+          [src]="thumb"
+          alt="" />
+      }
+
+      <div class="pinned-banner-content">
+        <div class="pinned-banner-title">
+          <span>{{ 'ROOMS.PINNED_MESSAGE' | translate }}</span>
+          @if (total() > 1) {
+            <span class="pinned-banner-counter">
+              #{{ activeIndex() + 1 }}
+            </span>
+          }
+        </div>
+
+        <div class="pinned-banner-preview">
+          @if (isRoom() && authorName(); as author) {
+            <span
+              class="pinned-banner-author"
+              [style.color]="author | tuiAutoColor">
+              {{ author + ': ' }}
+            </span>
+          }
+          @let preview =
+            msg.content
+              | textContent: isRoom() : usersById() : rolesStore.rolesById();
+          @if (preview) {
+            <span>{{ preview }}</span>
+          } @else if (attachmentLabel(); as files) {
+            <span>📎 {{ files }}</span>
+          }
+        </div>
+      </div>
+    </button>
+
+    <button
+      tuiIconButton
+      appearance="flat"
+      size="s"
+      type="button"
+      class="pinned-banner-expand"
+      [iconStart]="icons['pinned-list']"
+      tuiHintAppearance="floating"
+      [tuiHint]="'ROOMS.PINNED_LIST' | translate"
+      [attr.aria-label]="'ROOMS.PINNED_LIST' | translate"
+      (click)="expandClick.emit()">
+      {{ 'ROOMS.PINNED_LIST' | translate }}
+    </button>
+  </div>
+}

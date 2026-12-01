@@ -6,6 +6,7 @@ import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
 import { authReducer } from '@core/auth/auth.reducer';
 import { AuthActions } from '@core/auth/auth.actions';
 import {
+  EMessageKind,
   ETextRoomEvent,
   ITextRoomMessage,
   IUserSafe,
@@ -79,6 +80,9 @@ describe('UnreadCountsStore', () => {
     replyTo: null,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    kind: EMessageKind.DEFAULT,
+    pinnedAt: null,
+    pinnedById: null,
     ...overrides,
   });
 

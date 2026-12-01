@@ -2,7 +2,10 @@ import type {
   ITextRoomMessage,
   ITextRoomUnreadCounts,
   TMentionRecipient,
+  TTextRoomMessagePinned,
+  TTextRoomMessageUnpinned,
   TTextRoomMessagesRead,
+  TTextRoomMessagesUnpinnedAll,
   TTextRoomReactionUpdated,
 } from '@konvoez/shared';
 import { createDomainEventEmitter } from '@shared/events';
@@ -12,6 +15,9 @@ export const TextRoomsDomainEvents = {
   MESSAGE_UPDATED: 'text-room.message.updated',
   MESSAGE_DELETED: 'text-room.message.deleted',
   MESSAGE_REACTION_UPDATED: 'text-room.message.reaction.updated',
+  MESSAGE_PINNED: 'text-room.message.pinned',
+  MESSAGE_UNPINNED: 'text-room.message.unpinned',
+  MESSAGES_UNPINNED_ALL: 'text-room.messages.unpinned-all',
   MESSAGES_READ: 'text-room.messages.read',
   UNREAD_COUNTS_CHANGED: 'text-room.unread-counts.changed',
   DIRECT_MESSAGE_CREATED: 'text-room.direct-message.created',
@@ -91,6 +97,9 @@ export type TTextRoomsDomainPayloadMap = {
     reactionSenderIds?: number[];
   };
   [TextRoomsDomainEvents.MESSAGE_REACTION_UPDATED]: TTextRoomReactionUpdated;
+  [TextRoomsDomainEvents.MESSAGE_PINNED]: TTextRoomMessagePinned;
+  [TextRoomsDomainEvents.MESSAGE_UNPINNED]: TTextRoomMessageUnpinned;
+  [TextRoomsDomainEvents.MESSAGES_UNPINNED_ALL]: TTextRoomMessagesUnpinnedAll;
   [TextRoomsDomainEvents.MESSAGES_READ]: TTextRoomMessagesRead;
   [TextRoomsDomainEvents.UNREAD_COUNTS_CHANGED]: {
     userId: number;

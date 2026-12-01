@@ -184,6 +184,7 @@ describe('SettingsStore', () => {
     );
     expect(store.attachmentsStripImageMetadata()).toBe(false);
     expect(store.attachmentsKeepDays()).toBe(attachmentsDefaultKeepDays);
+    expect(store.maxPinnedMessages()).toBe(0);
     expect(store.needsInitialSetup()).toBe(true);
     expect(store.cameraCodec()).toBeNull();
     expect(store.screenCodec()).toBeNull();

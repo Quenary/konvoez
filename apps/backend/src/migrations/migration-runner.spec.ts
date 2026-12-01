@@ -14,9 +14,12 @@ const { createMikroOrmConfig } = require('../mikro-orm.config') as {
 
 const ADD_USER_TIMESTAMPS_MIGRATION_NAME =
   'Migration20261125001229_AddUserLastSeenAndLastLogin';
+const ADD_PINNED_MESSAGES_MIGRATION_NAME =
+  'Migration20261128021457_AddPinnedMessages';
 const EXPECTED_EXECUTED_MIGRATIONS = [
   BASELINE_MIGRATION_NAME,
   ADD_USER_TIMESTAMPS_MIGRATION_NAME,
+  ADD_PINNED_MESSAGES_MIGRATION_NAME,
 ];
 
 describe('Migration runner (legacy stamping and version safety)', () => {
@@ -100,6 +103,12 @@ describe('Migration runner (legacy stamping and version safety)', () => {
       "create table users (id integer primary key autoincrement, username text not null, email text not null, created_at datetime not null default CURRENT_TIMESTAMP, password text not null, fullname text not null, last_detected_locale text not null default 'en')",
     ).run();
     db.prepare(
+      "create table roles (id integer primary key autoincrement, name text not null, is_default integer not null default 0, permissions text not null default '[]')",
+    ).run();
+    db.prepare(
+      'create table messages (id blob primary key, content text not null, sender_id integer not null)',
+    ).run();
+    db.prepare(
       "insert into users (username, email, password, fullname) values ('alice', 'alice@example.com', 'hash', 'Alice')",
     ).run();
 
@@ -134,6 +143,12 @@ describe('Migration runner (legacy stamping and version safety)', () => {
     db.prepare(
       "create table users (id integer primary key autoincrement, username text not null, email text not null, created_at datetime not null default CURRENT_TIMESTAMP, password text not null, fullname text not null, last_detected_locale text not null default 'en')",
     ).run();
+    db.prepare(
+      "create table roles (id integer primary key autoincrement, name text not null, is_default integer not null default 0, permissions text not null default '[]')",
+    ).run();
+    db.prepare(
+      'create table messages (id blob primary key, content text not null, sender_id integer not null)',
+    ).run();
 
     await runMigrations(orm);
 
@@ -156,6 +171,12 @@ describe('Migration runner (legacy stamping and version safety)', () => {
     const db = await conn.getNativeClient();
     db.prepare(
       "create table users (id integer primary key autoincrement, username text not null, email text not null, created_at datetime not null default CURRENT_TIMESTAMP, password text not null, fullname text not null, last_detected_locale text not null default 'en')",
+    ).run();
+    db.prepare(
+      "create table roles (id integer primary key autoincrement, name text not null, is_default integer not null default 0, permissions text not null default '[]')",
+    ).run();
+    db.prepare(
+      'create table messages (id blob primary key, content text not null, sender_id integer not null)',
     ).run();
 
     await runMigrations(orm);

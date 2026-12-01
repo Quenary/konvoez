@@ -10,9 +10,12 @@ import { AttachmentsApiService } from '@core/chat/outgoing/attachments-api.servi
 import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
 import { ChatStore, EMessageStatus } from './chat.store';
+import { PinnedChatStore } from './pinned-chat.store';
 import { OutgoingMessagesStore } from '@core/chat/outgoing/outgoing-messages.store';
 import {
+  EMessageKind,
   ETextRoomEvent,
+  IPinnedMessageListResponse,
   ITextRoomListResponse,
   ITextRoomMessage,
   ITextRoomReactionGroup,
@@ -55,9 +58,14 @@ class MockSocket {
 
 describe('ChatStore', () => {
   let store: InstanceType<typeof ChatStore>;
+  let pinnedStore: InstanceType<typeof PinnedChatStore>;
   let ngrxStore: Store;
   let apiService: {
     list: ReturnType<typeof vi.fn>;
+    listPinned: ReturnType<typeof vi.fn>;
+    pin: ReturnType<typeof vi.fn>;
+    unpin: ReturnType<typeof vi.fn>;
+    unpinAll: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
@@ -109,6 +117,9 @@ describe('ChatStore', () => {
     replyTo: null,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    kind: EMessageKind.DEFAULT,
+    pinnedAt: null,
+    pinnedById: null,
   };
 
   const message2WithReply: ITextRoomMessage = {
@@ -125,6 +136,9 @@ describe('ChatStore', () => {
     clientId: null,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    kind: EMessageKind.DEFAULT,
+    pinnedAt: null,
+    pinnedById: null,
     replyTo: {
       id: 'msg-1',
       senderId: 1,
@@ -136,13 +150,14 @@ describe('ChatStore', () => {
 
   function mockListResponse(
     items: ITextRoomMessage[],
-    overrides: Partial<ITextRoomListResponse> = {},
-  ): ITextRoomListResponse {
+    overrides: Partial<IPinnedMessageListResponse> = {},
+  ): IPinnedMessageListResponse {
     return {
       items,
       firstUnreadMessageId: null,
       hasMoreBefore: false,
       hasMoreAfter: false,
+      total: 0,
       ...overrides,
     };
   }
@@ -154,8 +169,17 @@ describe('ChatStore', () => {
       open: vi.fn(() => of(undefined)),
     };
 
+    const list = vi.fn((body: { pinned?: boolean }) =>
+      body.pinned
+        ? of(mockListResponse([], { total: 0 }))
+        : of(mockListResponse([message1, message2WithReply])),
+    );
     apiService = {
-      list: vi.fn(() => of(mockListResponse([message1, message2WithReply]))),
+      list,
+      listPinned: vi.fn((body: object) => list({ ...body, pinned: true })),
+      pin: vi.fn(),
+      unpin: vi.fn(() => of(undefined)),
+      unpinAll: vi.fn(() => of(undefined)),
       create: vi.fn(() => of(message1)),
       update: vi.fn(),
       delete: vi.fn(() => of(null)),
@@ -176,6 +200,7 @@ describe('ChatStore', () => {
     TestBed.configureTestingModule({
       providers: [
         ChatStore,
+        PinnedChatStore,
         provideStore({ auth: authReducer }),
         provideTranslateService(),
         { provide: ChatApiService, useValue: apiService },
@@ -193,6 +218,17 @@ describe('ChatStore', () => {
     ngrxStore = TestBed.inject(Store);
     ngrxStore.dispatch(AuthActions.requestLoginSuccess({ user: currentUser }));
     store = TestBed.inject(ChatStore);
+    pinnedStore = TestBed.inject(PinnedChatStore);
+    const join = store.join.bind(store);
+    store.join = (target, initialMessageId) => {
+      join(target, initialMessageId);
+      TestBed.flushEffects();
+    };
+    const leave = store.leave.bind(store);
+    store.leave = () => {
+      leave();
+      TestBed.flushEffects();
+    };
   });
 
   afterEach(() => {
@@ -292,6 +328,9 @@ describe('ChatStore', () => {
       replyTo: null,
       reactions: [],
       mentions: { userIds: [], roleIds: [], everyone: false },
+      kind: EMessageKind.DEFAULT,
+      pinnedAt: null,
+      pinnedById: null,
     };
 
     apiService.list.mockReturnValue(of(mockListResponse([remoteMessage])));
@@ -327,6 +366,9 @@ describe('ChatStore', () => {
       replyTo: null,
       reactions: [],
       mentions: { userIds: [], roleIds: [], everyone: false },
+      kind: EMessageKind.DEFAULT,
+      pinnedAt: null,
+      pinnedById: null,
     };
 
     apiService.list.mockReturnValue(of(mockListResponse([remoteMessage])));
@@ -371,6 +413,9 @@ describe('ChatStore', () => {
           replyTo: null,
           reactions: [],
           mentions: { userIds: [], roleIds: [], everyone: false },
+          kind: EMessageKind.DEFAULT,
+          pinnedAt: null,
+          pinnedById: null,
         },
       ]),
     );
@@ -488,6 +533,9 @@ describe('ChatStore', () => {
       replyTo: null,
       reactions: [],
       mentions: { userIds: [], roleIds: [], everyone: false },
+      kind: EMessageKind.DEFAULT,
+      pinnedAt: null,
+      pinnedById: null,
     };
 
     apiService.list
@@ -497,7 +545,7 @@ describe('ChatStore', () => {
     store.join({ kind: 'room', id: 10 }, 'missing-id');
 
     expect(mockNotifications.open).toHaveBeenCalled();
-    expect(apiService.list).toHaveBeenCalledTimes(2);
+    expect(apiService.list).toHaveBeenCalledTimes(3);
     expect(apiService.list).toHaveBeenNthCalledWith(1, {
       roomId: 10,
       recipientId: null,
@@ -549,6 +597,9 @@ describe('ChatStore', () => {
       clientId: 'temp-123',
       reactions: [],
       mentions: { userIds: [], roleIds: [], everyone: false },
+      kind: EMessageKind.DEFAULT,
+      pinnedAt: null,
+      pinnedById: null,
       replyTo: {
         id: 'msg-1',
         senderId: 1,
@@ -660,6 +711,9 @@ describe('ChatStore', () => {
       replyTo: null,
       reactions: [],
       mentions: { userIds: [], roleIds: [], everyone: false },
+      kind: EMessageKind.DEFAULT,
+      pinnedAt: null,
+      pinnedById: null,
     });
     retry$.complete();
 
@@ -824,6 +878,9 @@ describe('ChatStore', () => {
         replyTo: null,
         reactions: [],
         mentions: { userIds: [], roleIds: [], everyone: false },
+        kind: EMessageKind.DEFAULT,
+        pinnedAt: null,
+        pinnedById: null,
       };
 
       mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, newSocketMessage);
@@ -849,6 +906,9 @@ describe('ChatStore', () => {
         replyTo: null,
         reactions: [],
         mentions: { userIds: [], roleIds: [], everyone: false },
+        kind: EMessageKind.DEFAULT,
+        pinnedAt: null,
+        pinnedById: null,
       };
 
       mockSocket.emit(
@@ -909,6 +969,9 @@ describe('ChatStore', () => {
         replyTo: null,
         reactions: [],
         mentions: { userIds: [], roleIds: [], everyone: false },
+        kind: EMessageKind.DEFAULT,
+        pinnedAt: null,
+        pinnedById: null,
       };
 
       mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, directMessage);
@@ -930,6 +993,9 @@ describe('ChatStore', () => {
         replyTo: null,
         reactions: [],
         mentions: { userIds: [], roleIds: [], everyone: false },
+        kind: EMessageKind.DEFAULT,
+        pinnedAt: null,
+        pinnedById: null,
       };
 
       mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, otherRoomMessage);
@@ -955,6 +1021,9 @@ describe('ChatStore', () => {
         replyTo: null,
         reactions: [],
         mentions: { userIds: [], roleIds: [], everyone: false },
+        kind: EMessageKind.DEFAULT,
+        pinnedAt: null,
+        pinnedById: null,
       };
 
       mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, directMessage);
@@ -1005,7 +1074,15 @@ describe('ChatStore', () => {
 
       reconnect();
 
-      expect(apiService.list).not.toHaveBeenCalled();
+      expect(apiService.list).toHaveBeenCalledTimes(1);
+      expect(apiService.list).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pinned: true,
+          latest: true,
+          limit: 1,
+          roomId: 10,
+        }),
+      );
     });
 
     it('does nothing without an open chat', () => {
@@ -1757,6 +1834,9 @@ describe('ChatStore', () => {
         replyTo: null,
         reactions: [],
         mentions: { userIds: [], roleIds: [], everyone: false },
+        kind: EMessageKind.DEFAULT,
+        pinnedAt: null,
+        pinnedById: null,
       };
 
       mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, liveMessage);
@@ -1844,6 +1924,613 @@ describe('ChatStore', () => {
           latest: true,
         }),
       );
+    });
+  });
+
+  describe('pinned messages', () => {
+    const pinned1: ITextRoomMessage = {
+      ...message1,
+      id: 'pin-1',
+      createdAt: new Date('2026-09-15T00:00:00.000Z'),
+      pinnedAt: new Date('2026-09-16T00:00:00.000Z'),
+      pinnedById: 1,
+    };
+    const pinned2: ITextRoomMessage = {
+      ...message2WithReply,
+      id: 'pin-2',
+      createdAt: new Date('2026-09-15T00:02:00.000Z'),
+      pinnedAt: new Date('2026-09-16T00:01:00.000Z'),
+      pinnedById: 2,
+    };
+    const pinned3: ITextRoomMessage = {
+      ...message1,
+      id: 'pin-3',
+      content: 'Third pin',
+      createdAt: new Date('2026-09-15T00:05:00.000Z'),
+      pinnedAt: new Date('2026-09-16T00:02:00.000Z'),
+      pinnedById: 1,
+    };
+
+    it('loads the newest pin on join and selects it as the banner', () => {
+      apiService.list.mockImplementation((body: { pinned?: boolean }) => {
+        if (body.pinned) {
+          return of(
+            mockListResponse([pinned2], { total: 2, hasMoreBefore: true }),
+          );
+        }
+        return of(mockListResponse([message1, message2WithReply]));
+      });
+      store.join({ kind: 'room', id: 10 });
+
+      expect(apiService.list).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roomId: 10,
+          pinned: true,
+          latest: true,
+          limit: 1,
+        }),
+      );
+      expect(pinnedStore.messages()).toEqual([]);
+      expect(pinnedStore.count()).toBe(2);
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-2');
+      expect(pinnedStore.activeIndex()).toBe(1);
+    });
+
+    it('cycles backwards and opens the oldest pin while it is still above the viewport', () => {
+      apiService.list.mockImplementation(
+        (body: { pinned?: boolean; beforeId?: string | null }) => {
+          if (!body.pinned) {
+            return of(mockListResponse([pinned1, pinned2, pinned3]));
+          }
+          if (body.beforeId === 'pin-3') {
+            return of(mockListResponse([pinned2], { total: 3 }));
+          }
+          if (body.beforeId === 'pin-2') {
+            return of(mockListResponse([pinned1], { total: 3 }));
+          }
+          if (body.beforeId === 'pin-1') {
+            return of(mockListResponse([], { total: 3 }));
+          }
+          return of(mockListResponse([pinned3], { total: 3 }));
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-3');
+      expect(pinnedStore.activeIndex()).toBe(2);
+
+      pinnedStore.cycleAndJumpToActivePin();
+      expect(store.targetScrollMessageId()).toBe('pin-3');
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-2');
+
+      pinnedStore.cycleAndJumpToActivePin();
+      expect(store.targetScrollMessageId()).toBe('pin-2');
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-1');
+
+      apiService.list.mockClear();
+      pinnedStore.setViewportEdges('pin-3', 'pin-3');
+      pinnedStore.cycleAndJumpToActivePin();
+      expect(store.targetScrollMessageId()).toBe('pin-1');
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-1');
+      expect(pinnedStore.activeIndex()).toBe(0);
+      expect(apiService.list).not.toHaveBeenCalled();
+    });
+
+    it('opens the newest pin once the oldest pin is below the viewport', () => {
+      const older = {
+        ...message1,
+        id: 'older',
+        createdAt: new Date('2026-09-14T00:00:00.000Z'),
+        pinnedAt: null,
+        pinnedById: null,
+      };
+      apiService.list.mockImplementation(
+        (body: { pinned?: boolean; beforeId?: string | null }) => {
+          if (!body.pinned) {
+            return of(mockListResponse([older, pinned1, pinned2, pinned3]));
+          }
+          if (body.beforeId === 'pin-3') {
+            return of(mockListResponse([pinned2], { total: 3 }));
+          }
+          if (body.beforeId === 'pin-2') {
+            return of(mockListResponse([pinned1], { total: 3 }));
+          }
+          if (body.beforeId === 'pin-1') {
+            return of(mockListResponse([], { total: 3 }));
+          }
+          return of(mockListResponse([pinned3], { total: 3 }));
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+      pinnedStore.cycleAndJumpToActivePin();
+      pinnedStore.cycleAndJumpToActivePin();
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-1');
+
+      pinnedStore.setViewportEdges('older', 'older');
+      pinnedStore.cycleAndJumpToActivePin();
+      expect(store.targetScrollMessageId()).toBe('pin-3');
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-2');
+      expect(pinnedStore.activeIndex()).toBe(1);
+    });
+
+    it('follows the pin older than the viewport and stays on the oldest', () => {
+      const older = { ...pinned1, id: 'old-pin' };
+      const newer = { ...pinned3, id: 'new-pin' };
+      const tail: ITextRoomMessage = {
+        ...message1,
+        id: 'tail',
+        createdAt: new Date('2026-09-15T00:10:00.000Z'),
+        pinnedAt: null,
+        pinnedById: null,
+      };
+      apiService.list.mockImplementation((body: { pinned?: boolean }) =>
+        body.pinned
+          ? of(mockListResponse([newer], { total: 2, index: 1 }))
+          : of(mockListResponse([older, newer, tail])),
+      );
+      store.join({ kind: 'room', id: 10 });
+      expect(pinnedStore.activeMessage()?.id).toBe('new-pin');
+
+      vi.useFakeTimers();
+      try {
+        apiService.list.mockClear();
+        pinnedStore.syncPinnedBanner('tail');
+        vi.advanceTimersByTime(100);
+        expect(apiService.list).not.toHaveBeenCalled();
+        expect(pinnedStore.activeMessage()?.id).toBe('new-pin');
+        expect(pinnedStore.activeIndex()).toBe(1);
+
+        pinnedStore.syncPinnedBanner('new-pin');
+        vi.advanceTimersByTime(100);
+        expect(pinnedStore.activeMessage()?.id).toBe('old-pin');
+        expect(pinnedStore.activeIndex()).toBe(0);
+
+        pinnedStore.syncPinnedBanner('old-pin');
+        vi.advanceTimersByTime(100);
+        expect(pinnedStore.activeMessage()?.id).toBe('old-pin');
+        expect(pinnedStore.activeIndex()).toBe(0);
+        expect(apiService.list).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('loads the pin above a partial window and uses its index', () => {
+      apiService.list.mockImplementation(
+        (body: {
+          pinned?: boolean;
+          beforeId?: string | null;
+          latest?: boolean;
+        }) => {
+          if (body.pinned && body.beforeId === 'msg-1') {
+            return of(mockListResponse([pinned1], { total: 4, index: 0 }));
+          }
+          if (body.pinned) {
+            return of(mockListResponse([pinned3], { total: 4, index: 3 }));
+          }
+          return of(
+            mockListResponse([message1, message2WithReply], {
+              hasMoreBefore: true,
+            }),
+          );
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+
+      vi.useFakeTimers();
+      try {
+        apiService.list.mockClear();
+        pinnedStore.syncPinnedBanner('msg-1');
+        vi.advanceTimersByTime(100);
+        expect(apiService.list).toHaveBeenCalledWith(
+          expect.objectContaining({
+            pinned: true,
+            beforeId: 'msg-1',
+            limit: 1,
+          }),
+        );
+        expect(pinnedStore.activeMessage()?.id).toBe('pin-1');
+        expect(pinnedStore.activeIndex()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the oldest pin when the viewport is above every pin', () => {
+      apiService.list.mockImplementation(
+        (body: {
+          pinned?: boolean;
+          beforeId?: string | null;
+          oldest?: boolean;
+        }) => {
+          if (body.pinned && body.beforeId === 'msg-1') {
+            return of(mockListResponse([], { total: 2 }));
+          }
+          if (body.pinned && body.oldest) {
+            return of(mockListResponse([pinned1], { total: 2, index: 0 }));
+          }
+          if (body.pinned) {
+            return of(mockListResponse([pinned3], { total: 2, index: 1 }));
+          }
+          return of(
+            mockListResponse([message1, message2WithReply], {
+              hasMoreBefore: true,
+            }),
+          );
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+
+      vi.useFakeTimers();
+      try {
+        pinnedStore.syncPinnedBanner('msg-1');
+        vi.advanceTimersByTime(100);
+        expect(apiService.list).toHaveBeenCalledWith(
+          expect.objectContaining({ pinned: true, oldest: true, limit: 1 }),
+        );
+        expect(pinnedStore.activeMessage()?.id).toBe('pin-1');
+        expect(pinnedStore.activeIndex()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('clears active search before jumping to a pinned message', () => {
+      apiService.list.mockImplementation((body: { pinned?: boolean }) =>
+        body.pinned
+          ? of(mockListResponse([pinned1], { total: 1 }))
+          : of(mockListResponse([message1, message2WithReply])),
+      );
+      store.join({ kind: 'room', id: 10 });
+      store.setSearchOpen(true);
+      store.setSearchQuery('foo');
+      apiService.list.mockClear();
+
+      apiService.list.mockReturnValueOnce(of(mockListResponse([pinned1])));
+      pinnedStore.jumpToPinnedMessage('pin-1');
+
+      expect(store.isSearchOpen()).toBe(false);
+      expect(store.searchQuery()).toBeNull();
+      expect(apiService.list).toHaveBeenCalledWith(
+        expect.objectContaining({ aroundId: 'pin-1' }),
+      );
+    });
+
+    it('reloads only the pinned window when its search changes', () => {
+      apiService.list.mockImplementation(
+        (body: { pinned?: boolean; limit?: number; search?: string }) => {
+          if (body.pinned && body.search === 'hello') {
+            return of(mockListResponse([pinned1], { total: 1 }));
+          }
+          if (body.pinned && body.limit === MESSAGE_PAGE_SIZE) {
+            return of(
+              mockListResponse([pinned1, pinned2], {
+                total: 2,
+                hasMoreBefore: false,
+                hasMoreAfter: false,
+              }),
+            );
+          }
+          if (body.pinned) {
+            return of(mockListResponse([pinned2], { total: 2 }));
+          }
+          return of(mockListResponse([message1, message2WithReply]));
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+      pinnedStore.openPinnedView();
+      apiService.list.mockClear();
+
+      pinnedStore.setPinnedSearchQuery('hello');
+
+      expect(apiService.list).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pinned: true,
+          search: 'hello',
+          latest: true,
+        }),
+      );
+      expect(pinnedStore.messages().map((item) => item.id)).toEqual(['pin-1']);
+      expect(store.searchQuery()).toBeNull();
+    });
+
+    it('applies a pinned search that starts while a page is still loading', () => {
+      const firstPage = new Subject<IPinnedMessageListResponse>();
+      const searchPage = new Subject<IPinnedMessageListResponse>();
+      apiService.list.mockImplementation(
+        (body: { pinned?: boolean; limit?: number; search?: string }) => {
+          if (!body.pinned) {
+            return of(mockListResponse([message1, message2WithReply]));
+          }
+          if (body.search === 'hello') {
+            return searchPage.asObservable();
+          }
+          if (body.limit === MESSAGE_PAGE_SIZE) {
+            return firstPage.asObservable();
+          }
+          return of(mockListResponse([pinned2], { total: 2 }));
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+      pinnedStore.openPinnedView();
+      expect(pinnedStore.loading()).toBe(true);
+
+      pinnedStore.setPinnedSearchQuery('hello');
+      firstPage.next(
+        mockListResponse([pinned1, pinned2], {
+          total: 2,
+          hasMoreBefore: true,
+        }),
+      );
+      firstPage.complete();
+      expect(pinnedStore.messages()).toEqual([]);
+
+      searchPage.next(mockListResponse([pinned1], { total: 1 }));
+      searchPage.complete();
+      expect(pinnedStore.messages().map((item) => item.id)).toEqual(['pin-1']);
+      expect(pinnedStore.searchQuery()).toBe('hello');
+      expect(pinnedStore.loading()).toBe(false);
+    });
+
+    it('pins, unpins, and unpins all via API and updates entities and the banner', () => {
+      store.join({ kind: 'room', id: 10 });
+      const serviceMsg: ITextRoomMessage = {
+        ...message1,
+        id: 'svc-1',
+        kind: 'MESSAGE_PINNED' as never,
+        content: '',
+        createdAt: new Date('2026-09-16T00:00:00.000Z'),
+        replyTo: {
+          id: message1.id,
+          senderId: message1.senderId,
+          senderUsername: message1.senderUsername,
+          content: message1.content,
+          isDeleted: false,
+        },
+      };
+      const pinnedCopy: ITextRoomMessage = {
+        ...message1,
+        pinnedAt: new Date('2026-09-16T00:00:00.000Z'),
+        pinnedById: 1,
+      };
+      apiService.pin.mockReturnValueOnce(
+        of({ message: pinnedCopy, serviceMessage: serviceMsg }),
+      );
+
+      pinnedStore.pinMessage(message1.id);
+      expect(pinnedStore.count()).toBe(1);
+      expect(store.entityMap()[message1.id].pinnedAt).toEqual(
+        pinnedCopy.pinnedAt,
+      );
+      expect(store.entityMap()['svc-1']).toBeTruthy();
+
+      apiService.list.mockImplementation((body: { pinned?: boolean }) =>
+        body.pinned
+          ? of(mockListResponse([pinnedCopy], { total: 1 }))
+          : of(mockListResponse([message1, message2WithReply])),
+      );
+      pinnedStore.openPinnedView();
+      expect(pinnedStore.isViewOpen()).toBe(true);
+
+      pinnedStore.unpinMessage(message1.id);
+      expect(pinnedStore.count()).toBe(0);
+      expect(pinnedStore.isViewOpen()).toBe(false);
+      expect(store.entityMap()[message1.id].pinnedAt).toBeNull();
+
+      apiService.pin.mockReturnValueOnce(
+        of({ message: pinnedCopy, serviceMessage: null }),
+      );
+      pinnedStore.pinMessage(message1.id);
+      expect(pinnedStore.count()).toBe(1);
+
+      pinnedStore.unpinAllMessages();
+      expect(pinnedStore.count()).toBe(0);
+      expect(store.entityMap()[message1.id].pinnedAt).toBeNull();
+    });
+
+    it('syncs messages on socket MESSAGE_PINNED, MESSAGE_UNPINNED, MESSAGES_UNPINNED_ALL, MESSAGE_EDITED, and MESSAGE_DELETED', () => {
+      store.join({ kind: 'room', id: 10 });
+
+      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+        message: pinned1,
+        serviceMessage: null,
+      });
+      expect(pinnedStore.count()).toBe(1);
+
+      mockSocket.emit(ETextRoomEvent.MESSAGE_EDITED, {
+        ...pinned1,
+        content: 'Updated pin text',
+      });
+      expect(pinnedStore.activeMessage()?.content).toBe('Updated pin text');
+
+      mockSocket.emit(ETextRoomEvent.MESSAGE_UNPINNED, {
+        messageId: 'pin-1',
+        roomId: 10,
+        recipientId: null,
+        senderId: 1,
+      });
+      expect(pinnedStore.count()).toBe(0);
+
+      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+        message: pinned1,
+        serviceMessage: null,
+      });
+      mockSocket.emit(ETextRoomEvent.MESSAGES_UNPINNED_ALL, {
+        roomId: 10,
+        recipientId: null,
+        actorId: 1,
+      });
+      expect(pinnedStore.count()).toBe(0);
+
+      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+        message: { ...message1, pinnedAt: new Date(), pinnedById: 1 },
+        serviceMessage: null,
+      });
+      expect(pinnedStore.count()).toBe(1);
+      mockSocket.emit(ETextRoomEvent.MESSAGE_DELETED, { id: message1.id });
+      expect(pinnedStore.count()).toBe(0);
+    });
+
+    it('does not insert a socket pin that falls outside the loaded window', () => {
+      apiService.list.mockImplementation(
+        (body: { pinned?: boolean; limit?: number }) => {
+          if (body.pinned && body.limit === MESSAGE_PAGE_SIZE) {
+            return of(
+              mockListResponse([pinned2], {
+                total: 5,
+                hasMoreBefore: true,
+                hasMoreAfter: false,
+              }),
+            );
+          }
+          if (body.pinned) {
+            return of(mockListResponse([pinned2], { total: 5 }));
+          }
+          return of(mockListResponse([message1, message2WithReply]));
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+      pinnedStore.openPinnedView();
+      expect(pinnedStore.messages().map((item) => item.id)).toEqual(['pin-2']);
+
+      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+        message: pinned1,
+        serviceMessage: null,
+      });
+      expect(pinnedStore.messages().map((item) => item.id)).toEqual(['pin-2']);
+      expect(pinnedStore.count()).toBe(6);
+
+      const newer = {
+        ...pinned3,
+        createdAt: new Date('2026-09-15T00:10:00.000Z'),
+      };
+      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+        message: newer,
+        serviceMessage: null,
+      });
+      expect(pinnedStore.messages().map((item) => item.id)).toEqual([
+        'pin-2',
+        'pin-3',
+      ]);
+      expect(pinnedStore.count()).toBe(7);
+    });
+
+    it('counts an actor pin once when the socket echoes it', () => {
+      store.join({ kind: 'room', id: 10 });
+      const pinnedCopy: ITextRoomMessage = {
+        ...message1,
+        pinnedAt: new Date('2026-09-16T00:00:00.000Z'),
+        pinnedById: 1,
+      };
+      apiService.pin.mockReturnValueOnce(
+        of({ message: pinnedCopy, serviceMessage: null }),
+      );
+
+      pinnedStore.pinMessage(message1.id);
+      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+        message: pinnedCopy,
+        serviceMessage: null,
+      });
+
+      expect(pinnedStore.count()).toBe(1);
+    });
+
+    it('decrements once when a pin outside the loaded window is removed', () => {
+      apiService.list.mockImplementation((body: { pinned?: boolean }) =>
+        body.pinned
+          ? of(mockListResponse([pinned2], { total: 2 }))
+          : of(mockListResponse([message1, message2WithReply])),
+      );
+      store.join({ kind: 'room', id: 10 });
+      expect(pinnedStore.count()).toBe(2);
+
+      const payload = {
+        messageId: 'pin-1',
+        roomId: 10,
+        recipientId: null,
+        senderId: 2,
+      };
+      mockSocket.emit(ETextRoomEvent.MESSAGE_UNPINNED, payload);
+      mockSocket.emit(ETextRoomEvent.MESSAGE_UNPINNED, payload);
+
+      expect(pinnedStore.count()).toBe(1);
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-2');
+    });
+
+    it('loads the previous banner pin once when the actor unpins it', () => {
+      apiService.list.mockImplementation(
+        (body: { pinned?: boolean; beforeId?: string | null }) => {
+          if (body.pinned && body.beforeId === 'pin-2') {
+            return of(mockListResponse([pinned1], { total: 1 }));
+          }
+          if (body.pinned) {
+            return of(mockListResponse([pinned2], { total: 2 }));
+          }
+          return of(mockListResponse([message1, message2WithReply]));
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+      apiService.list.mockClear();
+
+      pinnedStore.unpinMessage('pin-2');
+      mockSocket.emit(ETextRoomEvent.MESSAGE_UNPINNED, {
+        messageId: 'pin-2',
+        roomId: 10,
+        recipientId: null,
+        senderId: 1,
+      });
+
+      expect(pinnedStore.count()).toBe(1);
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-1');
+      expect(apiService.list).toHaveBeenCalledTimes(1);
+    });
+
+    it('replaces a banner pin that disappeared while the socket was down', () => {
+      let joined = true;
+      apiService.list.mockImplementation(
+        (body: { pinned?: boolean; aroundId?: string | null }) => {
+          if (body.pinned && body.aroundId === 'pin-1') {
+            return of(mockListResponse([], { total: 1 }));
+          }
+          if (body.pinned) {
+            return of(
+              mockListResponse([joined ? pinned1 : pinned2], { total: 1 }),
+            );
+          }
+          return of(mockListResponse([message1], { hasMoreAfter: true }));
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-1');
+      joined = false;
+
+      mockSocket.emit('disconnect');
+      mockSocket.emit('connect');
+
+      expect(pinnedStore.count()).toBe(1);
+      expect(pinnedStore.activeMessage()?.id).toBe('pin-2');
+    });
+
+    it('clears the banner when reconnect reports no pins', () => {
+      let joined = true;
+      apiService.list.mockImplementation((body: { pinned?: boolean }) => {
+        if (body.pinned) {
+          return of(
+            joined
+              ? mockListResponse([pinned1], { total: 1 })
+              : mockListResponse([], { total: 0 }),
+          );
+        }
+        return of(mockListResponse([message1], { hasMoreAfter: true }));
+      });
+      store.join({ kind: 'room', id: 10 });
+      joined = false;
+
+      mockSocket.emit('disconnect');
+      mockSocket.emit('connect');
+
+      expect(pinnedStore.count()).toBe(0);
+      expect(pinnedStore.activeMessage()).toBeNull();
     });
   });
 });

@@ -1,0 +1,76 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.pinned-view-header {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 1rem 0 0 0;
+
+  h2[tuiTitle] {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    flex: 1;
+    cursor: default;
+    user-select: none;
+  }
+
+  .header-title-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-width: 0;
+
+    [tuiFade],
+    [tuiSubtitle] {
+      flex: 0 0 auto;
+      min-width: 0;
+      max-width: 100%;
+    }
+  }
+
+  .header-status {
+    font-size: 0.75rem;
+    line-height: 1.2;
+    color: var(--tui-text-secondary);
+  }
+}
+
+.pinned-view {
+  &-state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    padding: 2rem 1rem;
+  }
+
+  &-empty {
+    margin: 0;
+    color: var(--tui-text-secondary);
+  }
+
+  &-list {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  &-footer {
+    display: flex;
+    justify-content: center;
+    padding: 0.5rem 0.75rem 0.75rem;
+    border-top: 1px solid var(--tui-border-normal);
+
+    &-btn {
+      width: 100%;
+    }
+  }
+}

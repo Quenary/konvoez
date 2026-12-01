@@ -8,7 +8,7 @@
     [class.message-series-middle]="series() === 'middle'"
     [class.message-series-last]="series() === 'last'"
     [style.--author-color]="senderUsername() | tuiAutoColor"
-    [appSwipeToReplyDisabled]="outgoing() !== null"
+    [appSwipeToReplyDisabled]="outgoing() !== null || pinnedView()"
     (appSwipeToReply)="replyMessage()"
     appSwipeToReply>
     @let _sender = senderUser();
@@ -74,6 +74,11 @@
               (react)="onReactionSelect($event)" />
           }
           <span class="message-footer-meta">
+            @if (isPinned()) {
+              <tui-icon
+                class="message-pinned-icon"
+                [icon]="icons.pin" />
+            }
             <span class="message-date">{{ m.createdAt | todayDayjs }}</span>
             @switch (readStatus()) {
               @case ('loading') {
@@ -207,11 +212,17 @@
       [canEdit]="canEdit()"
       [canDelete]="canDelete()"
       [canViewReaders]="canViewReaders()"
+      [canPin]="canPin()"
+      [isPinned]="isPinned()"
+      [showGoToMessage]="pinnedView()"
       [currentUserId]="currentUserId()"
       (react)="onReactionSelect($event); closeSurface(close)"
       (reply)="replyMessage(close)"
       (edit)="editMessage(close)"
       (delete)="deleteMessage(close)"
+      (pin)="pinMessage(close)"
+      (unpin)="unpinMessage(close)"
+      (goToMessage)="onGoToMessageClick(close)"
       (cancelSending)="cancelSending(close)"
       (viewReaders)="onViewReaders(close, readersDialog)">
       @if (layoutService.isNarrow()) {

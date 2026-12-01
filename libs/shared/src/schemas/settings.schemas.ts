@@ -419,6 +419,33 @@ export const appUrlSettingSchema = appUrlSettingBaseSchema
 export type TAppUrlSetting = z.infer<typeof appUrlSettingSchema>;
 
 /* ==========================================================================
+   Max Pinned Messages
+   ========================================================================== */
+
+export const maxPinnedMessagesSettingValueSchema = z
+  .number({ error: SCHEMA_ERROR.MAX_PINNED_MESSAGES_RANGE })
+  .int({ error: SCHEMA_ERROR.MAX_PINNED_MESSAGES_RANGE })
+  .min(0, { error: SCHEMA_ERROR.MAX_PINNED_MESSAGES_RANGE });
+export type TMaxPinnedMessagesSettingValue = z.infer<
+  typeof maxPinnedMessagesSettingValueSchema
+>;
+
+/** 0 means a chat may pin without a limit. */
+export const DEFAULT_MAX_PINNED_MESSAGES: TMaxPinnedMessagesSettingValue = 0;
+
+export const maxPinnedMessagesSettingBaseSchema = z.object({
+  key: z.literal(ESettingKey.MAX_PINNED_MESSAGES),
+  value: maxPinnedMessagesSettingValueSchema,
+});
+
+export const maxPinnedMessagesSettingSchema = maxPinnedMessagesSettingBaseSchema
+  .extend(baseEntitySchema.shape)
+  .extend(settingMetaSchema.shape);
+export type TMaxPinnedMessagesSetting = z.infer<
+  typeof maxPinnedMessagesSettingSchema
+>;
+
+/* ==========================================================================
    Maps, Unions & Bulk Update Schemas
    ========================================================================== */
 
@@ -439,6 +466,7 @@ export const settingValueSchemas = {
   [ESettingKey.VOICE_MAX_BITRATE_KBPS]: voiceMaxBitrateKbpsSettingValueSchema,
   [ESettingKey.STREAM_MAX_BITRATE_KBPS]: streamMaxBitrateKbpsSettingValueSchema,
   [ESettingKey.APP_URL]: appUrlSettingValueSchema,
+  [ESettingKey.MAX_PINNED_MESSAGES]: maxPinnedMessagesSettingValueSchema,
 } as const;
 
 export const defaultSettingValues = {
@@ -456,6 +484,7 @@ export const defaultSettingValues = {
   [ESettingKey.VOICE_MAX_BITRATE_KBPS]: DEFAULT_VOICE_MAX_BITRATE_KBPS,
   [ESettingKey.STREAM_MAX_BITRATE_KBPS]: DEFAULT_STREAM_MAX_BITRATE_KBPS,
   [ESettingKey.APP_URL]: DEFAULT_APP_URL,
+  [ESettingKey.MAX_PINNED_MESSAGES]: DEFAULT_MAX_PINNED_MESSAGES,
 } as const;
 
 export type TSettingValueMap = {
@@ -499,6 +528,9 @@ const settingSchemaEntries = [
   appUrlSettingBaseSchema
     .extend(baseEntitySchema.shape)
     .extend(settingMetaSchema.shape),
+  maxPinnedMessagesSettingBaseSchema
+    .extend(baseEntitySchema.shape)
+    .extend(settingMetaSchema.shape),
 ] as const;
 
 export const settingSchema = z.discriminatedUnion('key', settingSchemaEntries);
@@ -521,6 +553,7 @@ export const settingItemUpdateSchema = z.discriminatedUnion('key', [
   voiceMaxBitrateKbpsSettingBaseSchema,
   streamMaxBitrateKbpsSettingBaseSchema,
   appUrlSettingBaseSchema,
+  maxPinnedMessagesSettingBaseSchema,
 ]);
 export type TSettingItemUpdate = z.infer<typeof settingItemUpdateSchema>;
 

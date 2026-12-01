@@ -1,15 +1,16 @@
 # Frontend chat list
 
-The message list of text rooms and direct chats (`ChatMessagesListComponent`) is virtualized with [`@tanstack/angular-virtual`](https://tanstack.com/virtual/latest/docs/framework/angular/angular-virtual). Only the visible rows plus an overscan are in the DOM. Paging and unread rules: [Chat reading](../CHAT_READING.md).
+The message list of text rooms and direct chats (`ChatMessagesListComponent`) is virtualized with [`@tanstack/angular-virtual`](https://tanstack.com/virtual/latest/docs/framework/angular/angular-virtual). Only the visible rows plus an overscan are in the DOM. The same list renders the pinned view (`variant` `pinned`): the pinned page, without read receipts, the unread divider, or the scroll-to-bottom badge. Paging and unread rules: [Chat reading](../CHAT_READING.md).
 
 ## Rows
 
-| Row             | Key                    | When                            |
-| --------------- | ---------------------- | ------------------------------- |
-| Message         | `msg:<clientId ?? id>` | Every loaded message            |
-| Unread divider  | `divider`              | Before the first unread message |
-| Top skeleton    | `skel-top`             | An older page is loading        |
-| Bottom skeleton | `skel-bottom`          | A newer page is loading         |
+| Row             | Key                    | When                             |
+| --------------- | ---------------------- | -------------------------------- |
+| Message         | `msg:<clientId ?? id>` | Every loaded message             |
+| Service item    | `msg:<clientId ?? id>` | Pin service events in the stream |
+| Unread divider  | `divider`              | Before the first unread message  |
+| Top skeleton    | `skel-top`             | An older page is loading         |
+| Bottom skeleton | `skel-bottom`          | A newer page is loading          |
 
 - Keys are stable across pages. An optimistic message and its server copy share `clientId`, so the ack keeps the row.
 - Rows are measured after render. Until then the height is estimated from the text and the media frame.
@@ -53,7 +54,7 @@ flowchart LR
 
 ## Message chrome
 
-- Consecutive messages from the same sender form a series. The unread divider breaks a series. Only the last message has the tail, and the inner edge stays rounded.
+- Consecutive messages from the same sender form a series. The unread divider and service items break a series. Only the last message has the tail, and the inner edge stays rounded.
 - A direct chat shows neither the nickname nor the avatar, and the list keeps an inset on both sides so the tail stays inside the viewport.
 - In a room, someone else's series shows the nickname on the first message and the avatar on the last. Middle messages show neither. The avatar column stays reserved so the bubbles line up, and the list has no inset on the start side.
 - Reaction pills sit on the same row as the time and the read status.

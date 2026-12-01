@@ -216,6 +216,13 @@ export const SettingsStore = signalStore(
           defaultSettingValues[ESettingKey.ATTACHMENTS_KEEP_DAYS]
         );
       }),
+      maxPinnedMessages: computed(() => {
+        const item = entityMap()[ESettingKey.MAX_PINNED_MESSAGES];
+        return (
+          (item?.value as number | undefined) ??
+          defaultSettingValues[ESettingKey.MAX_PINNED_MESSAGES]
+        );
+      }),
       voiceMaxBitrateKbps: computed(() => {
         const item = entityMap()[ESettingKey.VOICE_MAX_BITRATE_KBPS];
         return (

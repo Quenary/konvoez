@@ -8,8 +8,12 @@ import {
   messageReactionGroupSchema,
   messageReactionToggleSchema,
   messageSchema,
+  pinMessageResponseSchema,
+  pinnedMessageListRequestSchema,
+  pinnedMessageListResponseSchema,
   readAllSchema,
   textRoomJoinSchema,
+  unpinAllSchema,
   unreadCountsSchema,
 } from '@konvoez/shared';
 
@@ -29,6 +33,14 @@ export class MessageListResponseDto extends createZodDto(
   messageListResponseSchema,
 ) {}
 
+export class PinnedMessageListRequestDto extends createZodDto(
+  pinnedMessageListRequestSchema,
+) {}
+
+export class PinnedMessageListResponseDto extends createZodDto(
+  pinnedMessageListResponseSchema,
+) {}
+
 export class MarkReadDto extends createZodDto(markReadSchema) {}
 
 export class ReadAllDto extends createZodDto(readAllSchema) {}
@@ -41,4 +53,10 @@ export class ToggleReactionDto extends createZodDto(
 
 export class ReactionGroupDto extends createZodDto(
   messageReactionGroupSchema,
+) {}
+
+export class UnpinAllDto extends createZodDto(unpinAllSchema) {}
+
+export class PinMessageResponseDto extends createZodDto(
+  pinMessageResponseSchema,
 ) {}

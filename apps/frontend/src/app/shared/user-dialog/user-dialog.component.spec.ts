@@ -7,7 +7,7 @@ import {
   OutgoingMessagesStore,
 } from '@core/chat/outgoing/outgoing-messages.store';
 import { DirectCallService } from '@core/services/direct-call.service';
-import { IUserSafe } from '@konvoez/shared';
+import { EMessageKind, IUserSafe } from '@konvoez/shared';
 import { provideTranslateService } from '@ngx-translate/core';
 import { provideStore } from '@ngrx/store';
 import { provideRouter, Router } from '@angular/router';
@@ -304,6 +304,9 @@ describe('UserDialogComponent', () => {
       replyTo: null,
       reactions: [],
       mentions: { userIds: [], roleIds: [], everyone: false },
+      kind: EMessageKind.DEFAULT,
+      pinnedAt: null,
+      pinnedById: null,
     });
     expect(completeWith).toHaveBeenCalledOnce();
     expect(notifications.open).toHaveBeenCalledWith(

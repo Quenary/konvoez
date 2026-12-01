@@ -1,5 +1,5 @@
 import { defineEntity, p, Cascade } from '@mikro-orm/core';
-import { type IMentionSet } from '@konvoez/shared';
+import { EMessageKind, type IMentionSet } from '@konvoez/shared';
 import { KonvoezBaseEntitySchema } from '@shared/types/base.entity';
 import { UserEntitySchema } from '../users/users.entity';
 import { RoomEntitySchema } from '../rooms/rooms.entity';
@@ -27,6 +27,8 @@ export const MessageEntitySchema = defineEntity({
 
     /** Encrypted content (`v1:` secret box) */
     content: p.text(),
+
+    kind: p.string().length(32).default(EMessageKind.DEFAULT),
 
     sender: () => p.manyToOne(UserEntitySchema).index(),
 
@@ -138,6 +140,30 @@ export const MessageMentionEntitySchema = defineEntity({
   },
 });
 
+export const PinnedMessageEntitySchema = defineEntity({
+  name: 'PinnedMessageEntity',
+  tableName: 'pinned_messages',
+  indexes: [
+    { properties: ['room', 'message'] },
+    { properties: ['userLow', 'userHigh', 'message'] },
+  ],
+  uniques: [{ properties: ['message'] }],
+  properties: {
+    id: p.integer().primary().autoincrement(),
+    message: () =>
+      p
+        .manyToOne(MessageEntitySchema)
+        .updateRule('cascade')
+        .deleteRule('cascade'),
+    pinnedBy: () =>
+      p.manyToOne(UserEntitySchema).nullable().deleteRule('set null').index(),
+    pinnedAt: p.datetime().defaultRaw('CURRENT_TIMESTAMP'),
+    room: () => p.manyToOne(RoomEntitySchema).nullable().deleteRule('cascade'),
+    userLow: () => p.manyToOne(UserEntitySchema).nullable(),
+    userHigh: () => p.manyToOne(UserEntitySchema).nullable(),
+  },
+});
+
 export class MessageEntity extends MessageEntitySchema.class {
   declare replyTo: MessageEntity | null;
   declare mentions: IMentionSet;
@@ -152,8 +178,11 @@ export class MessageReactionEntity extends MessageReactionEntitySchema.class {}
 
 export class MessageMentionEntity extends MessageMentionEntitySchema.class {}
 
+export class PinnedMessageEntity extends PinnedMessageEntitySchema.class {}
+
 MessageEntitySchema.setClass(MessageEntity);
 MessageSearchTokenEntitySchema.setClass(MessageSearchTokenEntity);
 MessageReadEntitySchema.setClass(MessageReadEntity);
 MessageReactionEntitySchema.setClass(MessageReactionEntity);
 MessageMentionEntitySchema.setClass(MessageMentionEntity);
+PinnedMessageEntitySchema.setClass(PinnedMessageEntity);

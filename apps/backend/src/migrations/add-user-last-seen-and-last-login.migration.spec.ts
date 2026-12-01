@@ -77,7 +77,9 @@ describe('Migration20261125001229_AddUserLastSeenAndLastLogin', () => {
         "insert into users (username, password, fullname, email, created_at) values ('existinguser', 'hash', 'Existing User', 'existing@example.com', datetime('now'))",
       );
 
-    await orm.migrator.up();
+    await orm.migrator.up({
+      to: 'Migration20261125001229_AddUserLastSeenAndLastLogin',
+    });
 
     const columnsAfter = db
       .prepare("pragma table_info('users')")

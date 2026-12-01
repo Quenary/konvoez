@@ -1,0 +1,32 @@
+<tui-textfield
+  [iconStart]="icons.search"
+  [tuiTextfieldCleaner]="false"
+  class="search-textfield">
+  <input
+    tuiInput
+    [formControl]="control()"
+    [placeholder]="'ROOMS.SEARCH_MESSAGES' | translate"
+    tuiAutoFocus />
+  @if (hasValue()) {
+    <button
+      tuiIconButton
+      appearance="flat"
+      size="xs"
+      [iconStart]="icons.close"
+      type="button"
+      tuiHintAppearance="floating"
+      [tuiHint]="'GENERAL.CANCEL' | translate"
+      (click)="cleared.emit()">
+    </button>
+  }
+  <button
+    tuiIconButton
+    appearance="flat"
+    size="xs"
+    [iconStart]="icons['chevron-up']"
+    type="button"
+    tuiHintAppearance="floating"
+    [tuiHint]="'GENERAL.CLOSE' | translate"
+    (click)="closed.emit()">
+  </button>
+</tui-textfield>

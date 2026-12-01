@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IOutgoingMessage } from '@core/chat/outgoing/outgoing.types';
+import { EMessageKind } from '@konvoez/shared';
 import { EMessageStatus, IMessageEntity } from '../../chat.store';
 import { ChatMessageMenuComponent } from './chat-message-menu.component';
 
@@ -26,6 +27,9 @@ describe('ChatMessageMenuComponent', () => {
     replyTo: null,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    kind: EMessageKind.DEFAULT,
+    pinnedAt: null,
+    pinnedById: null,
   };
 
   beforeEach(async () => {
@@ -186,6 +190,22 @@ describe('ChatMessageMenuComponent', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
+
+  it('shows Go to message and hides Reply and Edit when showGoToMessage is true', () => {
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.componentRef.setInput('showGoToMessage', true);
+    fixture.detectChanges();
+
+    const texts = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        'tui-data-list button[tuiOption]',
+      ),
+    ).map((el) => el.textContent?.trim() ?? '');
+
+    expect(texts).toContain('ROOMS.MEDIA.GO_TO_MESSAGE');
+    expect(texts).not.toContain('GENERAL.REPLY');
+    expect(texts).not.toContain('GENERAL.EDIT');
+  });
 });
 
 @Component({
@@ -219,5 +239,8 @@ class MenuPreviewHostComponent {
     replyTo: null,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    kind: EMessageKind.DEFAULT,
+    pinnedAt: null,
+    pinnedById: null,
   };
 }

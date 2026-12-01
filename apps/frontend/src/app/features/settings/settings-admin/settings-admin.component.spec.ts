@@ -12,6 +12,7 @@ import {
   DEFAULT_ATTACHMENTS_MAX_FILES_PER_MESSAGE,
   DEFAULT_ATTACHMENTS_STRIP_IMAGE_METADATA,
   DEFAULT_ICE_SERVERS,
+  DEFAULT_MAX_PINNED_MESSAGES,
   DEFAULT_PASSWORD_RECOVERY_CODE_TTL,
   DEFAULT_VAPID_EMAIL,
   DEFAULT_STREAM_MAX_BITRATE_KBPS,
@@ -37,6 +38,7 @@ describe('SettingsAdminComponent', () => {
   let attachmentsMaxFilesPerMessage: ReturnType<typeof signal<number>>;
   let attachmentsStripImageMetadata: ReturnType<typeof signal<boolean>>;
   let attachmentsKeepDays: ReturnType<typeof signal<number>>;
+  let maxPinnedMessages: ReturnType<typeof signal<number>>;
   let voiceMaxBitrateKbps: ReturnType<typeof signal<number>>;
   let streamMaxBitrateKbps: ReturnType<typeof signal<number>>;
   let envLocked: ReturnType<typeof signal<Record<string, boolean>>>;
@@ -57,6 +59,7 @@ describe('SettingsAdminComponent', () => {
       DEFAULT_ATTACHMENTS_STRIP_IMAGE_METADATA,
     );
     attachmentsKeepDays = signal(DEFAULT_ATTACHMENTS_KEEP_DAYS);
+    maxPinnedMessages = signal(DEFAULT_MAX_PINNED_MESSAGES);
     voiceMaxBitrateKbps = signal(DEFAULT_VOICE_MAX_BITRATE_KBPS);
     streamMaxBitrateKbps = signal(DEFAULT_STREAM_MAX_BITRATE_KBPS);
     envLocked = signal({});
@@ -89,6 +92,7 @@ describe('SettingsAdminComponent', () => {
             attachmentsStripImageMetadata:
               attachmentsStripImageMetadata.asReadonly(),
             attachmentsKeepDays: attachmentsKeepDays.asReadonly(),
+            maxPinnedMessages: maxPinnedMessages.asReadonly(),
             voiceMaxBitrateKbps: voiceMaxBitrateKbps.asReadonly(),
             streamMaxBitrateKbps: streamMaxBitrateKbps.asReadonly(),
             envLocked: envLocked.asReadonly(),
@@ -348,6 +352,12 @@ describe('SettingsAdminComponent', () => {
       controlName: 'attachmentsKeepDays',
       raw: '14',
       expected: 14,
+    },
+    {
+      selector: '#max-pinned-messages',
+      controlName: 'maxPinnedMessages',
+      raw: '25',
+      expected: 25,
     },
   ] as const)(
     'stores $controlName as a number after typing',

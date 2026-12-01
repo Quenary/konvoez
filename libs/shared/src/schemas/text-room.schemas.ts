@@ -8,7 +8,7 @@ import {
 import { attachmentSchema } from './attachment.schemas';
 import { messageOptionalContentSchema } from './fields.schemas';
 import { userSafeSchema } from './user.schemas';
-import { ETextRoomEvent } from '../enums';
+import { EMessageKind, ETextRoomEvent } from '../enums';
 import { apiErrorResponseSchema, type TApiErrorResponse } from '../errors';
 import { mentionSetSchema } from '../mentions';
 
@@ -81,6 +81,7 @@ export const messageEditSchema = z.object({
 
 export const messageSchema = baseEntitySchema.extend({
   id: z.uuid(),
+  kind: z.enum(EMessageKind),
   senderId: z.number().int(),
   senderUsername: stringSchema,
   recipientId: nullableInt,
@@ -96,6 +97,8 @@ export const messageSchema = baseEntitySchema.extend({
     roleIds: [],
     everyone: false,
   }),
+  pinnedAt: z.coerce.date().nullable(),
+  pinnedById: z.number().int().nullable(),
 });
 
 export const markReadSchema = z.object({
@@ -129,6 +132,22 @@ export const messageListResponseSchema = z.object({
   hasMoreAfter: z.boolean().default(false),
 });
 
+export const pinnedMessageListRequestSchema = messageListRequestSchema.extend({
+  /** One oldest pin. Used when the viewport is above every pin. */
+  oldest: z.boolean().optional(),
+});
+
+export const pinnedMessageListResponseSchema = messageListResponseSchema.extend(
+  {
+    total: z.number().int().nonnegative(),
+    /**
+     * Chronological place of the single pin in a banner lookup.
+     * `0` is the oldest pin. Omitted for every other page.
+     */
+    index: z.number().int().nonnegative().optional(),
+  },
+);
+
 export const readAllSchema = z
   .object({
     roomId: nullableInt,
@@ -157,6 +176,39 @@ export type TTextRoomReactionUpdated = z.infer<
   typeof textRoomReactionUpdatedSchema
 >;
 
+export const unpinAllSchema = readAllSchema;
+export type TUnpinAll = z.infer<typeof unpinAllSchema>;
+
+export const pinMessageResponseSchema = z.object({
+  message: messageSchema,
+  serviceMessage: messageSchema.nullable(),
+});
+export type TPinMessageResponse = z.infer<typeof pinMessageResponseSchema>;
+
+export const textRoomMessagePinnedSchema = pinMessageResponseSchema;
+export type TTextRoomMessagePinned = z.infer<
+  typeof textRoomMessagePinnedSchema
+>;
+
+export const textRoomMessageUnpinnedSchema = z.object({
+  messageId: z.uuid(),
+  roomId: nullableInt,
+  recipientId: nullableInt,
+  senderId: nullableInt,
+});
+export type TTextRoomMessageUnpinned = z.infer<
+  typeof textRoomMessageUnpinnedSchema
+>;
+
+export const textRoomMessagesUnpinnedAllSchema = z.object({
+  roomId: nullableInt,
+  recipientId: nullableInt,
+  actorId: z.number().int(),
+});
+export type TTextRoomMessagesUnpinnedAll = z.infer<
+  typeof textRoomMessagesUnpinnedAllSchema
+>;
+
 export type ITextRoomMessageReply = z.infer<typeof messageReplyToSchema>;
 export type ITextRoomCreateMessage = z.infer<typeof messageCreateSchema>;
 export type ITextRoomEditMessage = z.infer<typeof messageEditSchema>;
@@ -167,6 +219,12 @@ export type ITextRoomReactionToggle = z.infer<
 >;
 export type ITextRoomListRequest = z.infer<typeof messageListRequestSchema>;
 export type ITextRoomListResponse = z.infer<typeof messageListResponseSchema>;
+export type IPinnedMessageListRequest = z.infer<
+  typeof pinnedMessageListRequestSchema
+>;
+export type IPinnedMessageListResponse = z.infer<
+  typeof pinnedMessageListResponseSchema
+>;
 export type ITextRoomMarkRead = z.infer<typeof markReadSchema>;
 export type ITextRoomReadAll = z.infer<typeof readAllSchema>;
 export type TTextRoomReadAll = ITextRoomReadAll;
@@ -181,6 +239,9 @@ export type TTextRoomEventPayloadMap = {
   [ETextRoomEvent.MESSAGE_EDITED]: ITextRoomMessage;
   [ETextRoomEvent.MESSAGE_DELETED]: TTextRoomMessageDeleted;
   [ETextRoomEvent.MESSAGE_REACTION_UPDATED]: TTextRoomReactionUpdated;
+  [ETextRoomEvent.MESSAGE_PINNED]: TTextRoomMessagePinned;
+  [ETextRoomEvent.MESSAGE_UNPINNED]: TTextRoomMessageUnpinned;
+  [ETextRoomEvent.MESSAGES_UNPINNED_ALL]: TTextRoomMessagesUnpinnedAll;
   [ETextRoomEvent.USER_TYPING]: TTextRoomUserTyping;
   [ETextRoomEvent.UNREAD_COUNTS_CHANGED]: ITextRoomUnreadCounts;
   [ETextRoomEvent.MESSAGES_READ]: TTextRoomMessagesRead;

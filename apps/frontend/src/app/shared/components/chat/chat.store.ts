@@ -5,6 +5,7 @@ import { closeLocalNotifications } from '@core/services/push-notification.servic
 import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import {
+  EMessageKind,
   ETextRoomEvent,
   ITextRoomCreateMessage,
   ITextRoomEditMessage,
@@ -103,14 +104,17 @@ type ChatState = {
   reloadingWindow: boolean;
 };
 
-function toMessageEntity(
+export function toMessageEntity(
   message: ITextRoomMessage,
   status: EMessageStatus = EMessageStatus.SUCCESS,
 ): IMessageEntity {
   return {
     ...message,
+    kind: message.kind ?? EMessageKind.DEFAULT,
     createdAt: new Date(message.createdAt),
     updatedAt: message.updatedAt ? new Date(message.updatedAt) : null,
+    pinnedAt: message.pinnedAt ? new Date(message.pinnedAt) : null,
+    pinnedById: message.pinnedById ?? null,
     reactions: message.reactions ?? [],
     status,
   };
@@ -124,6 +128,7 @@ function toOutgoingMessageEntity(
   const failed = message.state.phase === 'failed';
   return {
     id: message.tempId,
+    kind: EMessageKind.DEFAULT,
     senderId: userId,
     senderUsername: username,
     roomId: message.data.roomId ?? null,
@@ -142,6 +147,8 @@ function toOutgoingMessageEntity(
     outgoing: message,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    pinnedAt: null,
+    pinnedById: null,
   };
 }
 
@@ -727,14 +734,13 @@ export const ChatStore = signalStore(
           }
           socket.emit(ETextRoomEvent.JOIN, chatTargetToApiIds(target));
           if (
-            store.searchQuery()?.trim() ||
-            !store.newestId() ||
-            store.hasMoreAfter()
+            !store.searchQuery()?.trim() &&
+            store.newestId() &&
+            !store.hasMoreAfter()
           ) {
-            return;
+            patchState(store, { hasMoreAfter: true });
+            loadNewerMethod();
           }
-          patchState(store, { hasMoreAfter: true });
-          loadNewerMethod();
         },
 
         readAllAndJumpToLatest(): void {
@@ -807,7 +813,53 @@ export const ChatStore = signalStore(
           patchState(store, { targetScrollMessageId: id });
         },
 
-        jumpToMessage: jumpToMessageMethod,
+        jumpToMessage(messageId: string): void {
+          if (store.isSearchActive()) {
+            patchState(store, removeAllEntities(), {
+              searchQuery: null,
+              isSearchOpen: false,
+            });
+          }
+          jumpToMessageMethod(messageId);
+        },
+
+        setMessagePin(
+          id: string,
+          pinnedAt: Date | null,
+          pinnedById: number | null,
+        ): void {
+          if (!store.entityMap()[id]) {
+            return;
+          }
+          patchState(
+            store,
+            updateEntity({
+              id,
+              changes: { pinnedAt, pinnedById },
+            }),
+          );
+        },
+
+        clearMessagePins(): void {
+          patchState(
+            store,
+            updateEntities({
+              predicate: (message) => message.pinnedAt !== null,
+              changes: { pinnedAt: null, pinnedById: null },
+            }),
+          );
+        },
+
+        upsertServerMessage(message: ITextRoomMessage): void {
+          if (store.searchQuery()?.trim()) {
+            return;
+          }
+          if (store.hasMoreAfter()) {
+            patchState(store, { missedLiveWhileBehind: true });
+            return;
+          }
+          patchState(store, setEntity(toMessageEntity(message)));
+        },
 
         createMessage({
           tempId,
@@ -1107,17 +1159,17 @@ export const ChatStore = signalStore(
           if (!belongsToActiveChat(message)) {
             return;
           }
+          const updatedEntity = toMessageEntity(message);
           const existing = store.entityMap()[message.id];
-          if (!existing) {
-            return;
+          if (existing) {
+            patchState(
+              store,
+              setEntity({
+                ...updatedEntity,
+                isRead: existing.isRead,
+              }),
+            );
           }
-          patchState(
-            store,
-            setEntity({
-              ...toMessageEntity(message),
-              isRead: existing.isRead,
-            }),
-          );
         });
 
       fromEvent<TTextRoomReactionUpdated>(
@@ -1126,16 +1178,15 @@ export const ChatStore = signalStore(
       )
         .pipe(takeUntilDestroyed())
         .subscribe(({ messageId, reactions }) => {
-          if (!store.entityMap()[messageId]) {
-            return;
+          if (store.entityMap()[messageId]) {
+            patchState(
+              store,
+              updateEntity({
+                id: messageId,
+                changes: { reactions },
+              }),
+            );
           }
-          patchState(
-            store,
-            updateEntity({
-              id: messageId,
-              changes: { reactions },
-            }),
-          );
         });
 
       fromEvent<{ id: string }>(emitter, ETextRoomEvent.MESSAGE_DELETED)

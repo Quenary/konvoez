@@ -25,7 +25,7 @@ All versions: [desktop releases](https://github.com/Quenary/konvoez/releases?q=d
 - **Voice Rooms**: Low-latency voice over WebRTC and the Mediasoup SFU, with noise suppression.
 - **Camera & Screen Sharing**: Camera and screen streams in voice rooms and calls.
 - **Direct Messages & Calls**: Private one-to-one chats and calls.
-- **Text Chat**: Rich-text messages with replies, reactions, `@mentions` and file attachments.
+- **Text Chat**: Rich-text messages with replies, reactions, pinned messages, `@mentions` and file attachments.
 - **Encrypted Messages**: Message text is encrypted at rest on the server with AES-256-GCM.
 - **Two-Factor Authentication**: TOTP (RFC 6238) with authenticator apps and single-use recovery codes.
 - **Notifications**: Web Push and native desktop notifications.

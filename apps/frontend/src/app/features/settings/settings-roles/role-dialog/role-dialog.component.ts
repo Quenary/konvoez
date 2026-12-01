@@ -96,6 +96,10 @@ export const AVAILABLE_PERMISSIONS: readonly IPermissionOption[] = [
     permission: EPermission.MOVE_MEMBERS,
     labelKey: 'SETTINGS.ROLES.PERMISSIONS_LIST.MOVE_MEMBERS',
   },
+  {
+    permission: EPermission.PIN_MESSAGES,
+    labelKey: 'SETTINGS.ROLES.PERMISSIONS_LIST.PIN_MESSAGES',
+  },
 ];
 
 @Component({

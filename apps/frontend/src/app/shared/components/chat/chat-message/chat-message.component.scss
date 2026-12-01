@@ -319,6 +319,12 @@
   line-height: 1;
 }
 
+.message-pinned-icon {
+  color: var(--tui-text-tertiary);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
 .message-status-icon,
 .message-status-loader {
   color: var(--tui-text-tertiary);

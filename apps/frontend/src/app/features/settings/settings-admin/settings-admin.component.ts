@@ -25,12 +25,14 @@ import {
   DEFAULT_ATTACHMENTS_MAX_FILES_PER_MESSAGE,
   DEFAULT_ATTACHMENTS_STRIP_IMAGE_METADATA,
   DEFAULT_ICE_SERVERS,
+  DEFAULT_MAX_PINNED_MESSAGES,
   DEFAULT_PASSWORD_RECOVERY_CODE_TTL,
   DEFAULT_VAPID_EMAIL,
   DEFAULT_STREAM_MAX_BITRATE_KBPS,
   DEFAULT_VOICE_MAX_BITRATE_KBPS,
   ESettingKey,
   iceServersSettingValueSchema,
+  maxPinnedMessagesSettingValueSchema,
   passwordRecoveryCodeTtlSettingValueSchema,
   SCHEMA_ERROR,
   streamBitrateMaxKbps,
@@ -99,6 +101,7 @@ type AdminFormControlName =
   | 'attachmentsMaxFilesPerMessage'
   | 'attachmentsStripImageMetadata'
   | 'attachmentsKeepDays'
+  | 'maxPinnedMessages'
   | 'voiceMaxBitrateKbps'
   | 'streamMaxBitrateKbps';
 
@@ -210,6 +213,12 @@ export class SettingsAdminComponent {
         createZodFieldValidator(attachmentsKeepDaysSettingValueSchema),
       ],
     }),
+    maxPinnedMessages: new FormControl(DEFAULT_MAX_PINNED_MESSAGES, {
+      nonNullable: true,
+      validators: [
+        createZodFieldValidator(maxPinnedMessagesSettingValueSchema),
+      ],
+    }),
     voiceMaxBitrateKbps: new FormControl(DEFAULT_VOICE_MAX_BITRATE_KBPS, {
       nonNullable: true,
       validators: [
@@ -242,6 +251,7 @@ export class SettingsAdminComponent {
       attachmentsStripImageMetadata:
         envLocked[ESettingKey.ATTACHMENTS_STRIP_IMAGE_METADATA],
       attachmentsKeepDays: envLocked[ESettingKey.ATTACHMENTS_KEEP_DAYS],
+      maxPinnedMessages: envLocked[ESettingKey.MAX_PINNED_MESSAGES],
       voiceMaxBitrateKbps: envLocked[ESettingKey.VOICE_MAX_BITRATE_KBPS],
       streamMaxBitrateKbps: envLocked[ESettingKey.STREAM_MAX_BITRATE_KBPS],
     };
@@ -299,6 +309,11 @@ export class SettingsAdminComponent {
       toDto: (val) => Number(val),
     },
     {
+      key: ESettingKey.MAX_PINNED_MESSAGES,
+      controlName: 'maxPinnedMessages',
+      toDto: (val) => Number(val),
+    },
+    {
       key: ESettingKey.VOICE_MAX_BITRATE_KBPS,
       controlName: 'voiceMaxBitrateKbps',
       toDto: (val) => Number(val),
@@ -324,6 +339,7 @@ export class SettingsAdminComponent {
         this.settingsStore.attachmentsMaxFilesPerMessage();
       const stripMetadata = this.settingsStore.attachmentsStripImageMetadata();
       const keepDays = this.settingsStore.attachmentsKeepDays();
+      const maxPinnedMessages = this.settingsStore.maxPinnedMessages();
       const voiceMaxBitrate = this.settingsStore.voiceMaxBitrateKbps();
       const streamMaxBitrate = this.settingsStore.streamMaxBitrateKbps();
       const envLocked = this.settingsStore.envLocked();
@@ -354,6 +370,9 @@ export class SettingsAdminComponent {
         emitEvent: false,
       });
       this.form.controls.attachmentsKeepDays.setValue(keepDays, {
+        emitEvent: false,
+      });
+      this.form.controls.maxPinnedMessages.setValue(maxPinnedMessages, {
         emitEvent: false,
       });
       this.form.controls.voiceMaxBitrateKbps.setValue(voiceMaxBitrate, {

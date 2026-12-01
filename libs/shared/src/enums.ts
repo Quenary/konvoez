@@ -10,12 +10,14 @@ export enum EPermission {
   CONNECT_VOICE = 'CONNECT_VOICE',
   MENTION_EVERYONE = 'MENTION_EVERYONE',
   MOVE_MEMBERS = 'MOVE_MEMBERS',
+  PIN_MESSAGES = 'PIN_MESSAGES',
 }
 
 export const DEFAULT_USER_PERMISSIONS: readonly EPermission[] = [
   EPermission.SEND_MESSAGES,
   EPermission.CONNECT_VOICE,
   EPermission.USE_ATTACHMENTS,
+  EPermission.PIN_MESSAGES,
 ] as const;
 
 export const DEFAULT_MODERATOR_PERMISSIONS: readonly EPermission[] = [
@@ -26,6 +28,7 @@ export const DEFAULT_MODERATOR_PERMISSIONS: readonly EPermission[] = [
   EPermission.MANAGE_ROOMS,
   EPermission.MENTION_EVERYONE,
   EPermission.MOVE_MEMBERS,
+  EPermission.PIN_MESSAGES,
 ] as const;
 
 export const ALL_PERMISSIONS: readonly EPermission[] = Object.values(
@@ -55,6 +58,7 @@ export enum ESettingKey {
   VOICE_MAX_BITRATE_KBPS = 'VOICE_MAX_BITRATE_KBPS',
   STREAM_MAX_BITRATE_KBPS = 'STREAM_MAX_BITRATE_KBPS',
   APP_URL = 'APP_URL',
+  MAX_PINNED_MESSAGES = 'MAX_PINNED_MESSAGES',
 }
 
 export enum EAttachmentStatus {
@@ -70,6 +74,11 @@ export enum EAttachmentKind {
   FILE = 'FILE',
 }
 
+export enum EMessageKind {
+  DEFAULT = 'DEFAULT',
+  MESSAGE_PINNED = 'MESSAGE_PINNED',
+}
+
 export enum ETextRoomEvent {
   JOIN = 'join',
   LEAVE = 'leave',
@@ -77,6 +86,9 @@ export enum ETextRoomEvent {
   MESSAGE_EDITED = 'message-edited',
   MESSAGE_DELETED = 'message-deleted',
   MESSAGE_REACTION_UPDATED = 'message-reaction-updated',
+  MESSAGE_PINNED = 'message-pinned',
+  MESSAGE_UNPINNED = 'message-unpinned',
+  MESSAGES_UNPINNED_ALL = 'messages-unpinned-all',
   USER_TYPING = 'user-typing',
   UNREAD_COUNTS_CHANGED = 'unread-counts-changed',
   MESSAGES_READ = 'messages-read',

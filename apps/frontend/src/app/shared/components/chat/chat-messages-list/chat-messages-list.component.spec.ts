@@ -2,7 +2,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatMessagesListComponent } from './chat-messages-list.component';
 import { provideStore } from '@ngrx/store';
 import { provideTranslateService } from '@ngx-translate/core';
+import { EMessageKind } from '@konvoez/shared';
 import { ChatStore, EMessageStatus, IMessageEntity } from '../chat.store';
+import { PinnedChatStore } from '../pinned-chat.store';
 import { UsersStore } from '@core/stores/users.store';
 import { TuiNotificationService } from '@taiga-ui/core';
 import { TuiResponsiveDialogService } from '@taiga-ui/addon-mobile';
@@ -14,6 +16,7 @@ import { authReducer } from '@core/auth/auth.reducer';
 import { ChatApiService } from '@core/api/chat-api.service';
 import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { SettingsStore } from '@core/stores/settings.store';
 import { ChatTarget } from '../chat-target';
 import { ComposerFocusService } from '../composer-focus.service';
 import { AuthActions } from '@core/auth/auth.actions';
@@ -86,6 +89,9 @@ describe('ChatMessagesListComponent', () => {
       replyTo: null,
       reactions: [],
       mentions: { userIds: [], roleIds: [], everyone: false },
+      kind: EMessageKind.DEFAULT,
+      pinnedAt: null,
+      pinnedById: null,
     },
     {
       id: 'msg-2',
@@ -102,6 +108,9 @@ describe('ChatMessagesListComponent', () => {
       status: EMessageStatus.SUCCESS,
       reactions: [],
       mentions: { userIds: [], roleIds: [], everyone: false },
+      kind: EMessageKind.DEFAULT,
+      pinnedAt: null,
+      pinnedById: null,
       replyTo: {
         id: 'msg-1',
         senderId: 1,
@@ -144,6 +153,19 @@ describe('ChatMessagesListComponent', () => {
     readAllAndJumpToLatest: vi.fn(),
   };
 
+  const mockPinnedStore = {
+    messages: signal<IMessageEntity[]>([]),
+    hasMoreBefore: signal(false),
+    hasMoreAfter: signal(false),
+    loadingOlder: signal(false),
+    loadingNewer: signal(false),
+    requestPinnedPrevPage: vi.fn(),
+    requestPinnedNextPage: vi.fn(),
+    jumpToPinnedMessage: vi.fn(),
+    syncPinnedBanner: vi.fn(),
+    setViewportEdges: vi.fn(),
+  };
+
   const mockUsersStore = {
     entityMap: signal({}),
   };
@@ -176,6 +198,11 @@ describe('ChatMessagesListComponent', () => {
     mockChatStore.scrollToLatestToken.set(0);
     mockChatStore.windowVersion.set(0);
     mockChatStore.reloadingWindow.set(false);
+    mockPinnedStore.messages.set([]);
+    mockPinnedStore.hasMoreBefore.set(false);
+    mockPinnedStore.hasMoreAfter.set(false);
+    mockPinnedStore.loadingOlder.set(false);
+    mockPinnedStore.loadingNewer.set(false);
     mockUnreadCountsStore.rooms.set({});
     mockUnreadCountsStore.direct.set({});
     virtualizer = createFakeVirtualizer();
@@ -224,6 +251,11 @@ describe('ChatMessagesListComponent', () => {
           },
         },
         { provide: ChatStore, useValue: mockChatStore },
+        { provide: PinnedChatStore, useValue: mockPinnedStore },
+        {
+          provide: SettingsStore,
+          useValue: { maxPinnedMessages: signal(0) },
+        },
         { provide: ComposerFocusService, useClass: ComposerFocusService },
         { provide: UsersStore, useValue: mockUsersStore },
         { provide: UnreadCountsStore, useValue: mockUnreadCountsStore },
@@ -408,6 +440,37 @@ describe('ChatMessagesListComponent', () => {
       await scrollTo(3300);
 
       expect(mockChatStore.requestPrevPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('loads older pins after the pinned jump settles without a scroll', async () => {
+      fixture.destroy();
+      vi.clearAllMocks();
+      mockPinnedStore.messages.set(mockMessages);
+      mockPinnedStore.hasMoreBefore.set(true);
+      fixture = TestBed.createComponent(ChatMessagesListComponent);
+      fixture.componentRef.setInput('variant', 'pinned');
+      await settle();
+
+      virtualizer.fake.scrollRect.set({ width: 600, height: 500 });
+      virtualizer.fake.getTotalSize.set(5000);
+      virtualizer.fake.scrollOffset.set(3300);
+      await settle();
+      expect(mockPinnedStore.requestPinnedPrevPage).not.toHaveBeenCalled();
+
+      await finishJump();
+      expect(mockPinnedStore.requestPinnedPrevPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('requests older pinned messages from the pinned variant', async () => {
+      fixture.componentRef.setInput('variant', 'pinned');
+      mockPinnedStore.messages.set(mockMessages);
+      await finishJump();
+      mockPinnedStore.hasMoreBefore.set(true);
+      await scrollTo(3300);
+
+      expect(mockPinnedStore.requestPinnedPrevPage).toHaveBeenCalledTimes(1);
+      expect(mockChatStore.requestPrevPage).not.toHaveBeenCalled();
+      expect(readQueue.enqueue).not.toHaveBeenCalled();
     });
 
     it('requests newer messages within 2.5 viewports of the bottom', async () => {

@@ -1,0 +1,86 @@
+<header
+  tuiHeader
+  class="pinned-view-header">
+  <button
+    tuiIconButton
+    appearance="flat"
+    size="s"
+    type="button"
+    [iconStart]="icons['chevron-left']"
+    [tuiHint]="'GENERAL.GO_BACK' | translate"
+    [attr.aria-label]="'GENERAL.GO_BACK' | translate"
+    (click)="closeView.emit()">
+    {{ 'GENERAL.GO_BACK' | translate }}
+  </button>
+
+  <h2 tuiTitle>
+    <div class="header-title-text">
+      <span tuiFade>{{ 'ROOMS.PINNED_MESSAGES' | translate }}</span>
+      <span
+        tuiSubtitle
+        tuiFade
+        class="header-status">
+        {{ pinnedCountLabel() }}
+      </span>
+    </div>
+  </h2>
+
+  <button
+    tuiIconButton
+    appearance="flat"
+    size="s"
+    type="button"
+    [iconStart]="icons.search"
+    tuiHintAppearance="floating"
+    [tuiHint]="'GENERAL.SEARCH' | translate"
+    [attr.aria-label]="'GENERAL.SEARCH' | translate"
+    (click)="togglePinnedSearch()">
+    {{ 'GENERAL.SEARCH' | translate }}
+  </button>
+
+  @if (pinnedSearchOpen()) {
+    <app-chat-search-field
+      [control]="pinnedSearchControl"
+      (cleared)="clearPinnedSearch()"
+      (closed)="togglePinnedSearch()" />
+  }
+</header>
+
+@if (pinnedStore.loading() && pinnedStore.messages().length === 0) {
+  <div class="pinned-view-state">
+    <tui-loader size="m" />
+  </div>
+} @else if (pinnedStore.messages().length === 0) {
+  <div class="pinned-view-state">
+    <p class="pinned-view-empty">{{ 'ROOMS.PINNED_EMPTY' | translate }}</p>
+  </div>
+} @else {
+  <app-chat-messages-list
+    class="pinned-view-list"
+    variant="pinned" />
+}
+
+<div class="pinned-view-footer">
+  @if (canPin() && pinnedStore.total() > 0) {
+    <button
+      tuiButton
+      appearance="flat"
+      size="m"
+      type="button"
+      class="pinned-view-footer-btn"
+      [iconStart]="icons['pin-off']"
+      (click)="confirmUnpinAll()">
+      {{ 'ROOMS.UNPIN_ALL' | translate }}
+    </button>
+  } @else {
+    <button
+      tuiButton
+      appearance="flat"
+      size="m"
+      type="button"
+      class="pinned-view-footer-btn"
+      (click)="closeView.emit()">
+      {{ 'GENERAL.GO_BACK' | translate }}
+    </button>
+  }
+</div>

@@ -492,4 +492,102 @@ describe('TextRoomsGateway', () => {
       expect(otherSocket.disconnect).not.toHaveBeenCalled();
     });
   });
+
+  describe('pinning events fan-out', () => {
+    it('should emit MESSAGE_PINNED to room and direct participants', () => {
+      const roomPayload = {
+        message: {
+          id: v7(),
+          roomId: 42,
+          recipientId: null,
+          senderId: 1,
+        },
+        serviceMessage: null,
+      } as never;
+
+      gateway.onMessagePinned(roomPayload);
+      expect(serverMock.to).toHaveBeenCalledWith('42');
+      expect(serverMock.emit).toHaveBeenCalledWith(
+        ETextRoomEvent.MESSAGE_PINNED,
+        roomPayload,
+      );
+
+      jest.clearAllMocks();
+      const directPayload = {
+        message: {
+          id: v7(),
+          roomId: null,
+          recipientId: 2,
+          senderId: 1,
+        },
+        serviceMessage: null,
+      } as never;
+
+      gateway.onMessagePinned(directPayload);
+      expect(serverMock.to).toHaveBeenCalledWith('2');
+      expect(serverMock.to).toHaveBeenCalledWith('1');
+      expect(serverMock.emit).toHaveBeenCalledWith(
+        ETextRoomEvent.MESSAGE_PINNED,
+        directPayload,
+      );
+    });
+
+    it('should emit MESSAGE_UNPINNED to room and direct participants', () => {
+      const roomPayload = {
+        messageId: v7(),
+        roomId: 42,
+        recipientId: null,
+        senderId: 1,
+      };
+      gateway.onMessageUnpinned(roomPayload);
+      expect(serverMock.to).toHaveBeenCalledWith('42');
+      expect(serverMock.emit).toHaveBeenCalledWith(
+        ETextRoomEvent.MESSAGE_UNPINNED,
+        roomPayload,
+      );
+
+      jest.clearAllMocks();
+      const directPayload = {
+        messageId: v7(),
+        roomId: null,
+        recipientId: 2,
+        senderId: 1,
+      };
+      gateway.onMessageUnpinned(directPayload);
+      expect(serverMock.to).toHaveBeenCalledWith('2');
+      expect(serverMock.to).toHaveBeenCalledWith('1');
+      expect(serverMock.emit).toHaveBeenCalledWith(
+        ETextRoomEvent.MESSAGE_UNPINNED,
+        directPayload,
+      );
+    });
+
+    it('should emit MESSAGES_UNPINNED_ALL to room and direct participants', () => {
+      const roomPayload = {
+        roomId: 42,
+        recipientId: null,
+        actorId: 1,
+      };
+      gateway.onMessagesUnpinnedAll(roomPayload);
+      expect(serverMock.to).toHaveBeenCalledWith('42');
+      expect(serverMock.emit).toHaveBeenCalledWith(
+        ETextRoomEvent.MESSAGES_UNPINNED_ALL,
+        roomPayload,
+      );
+
+      jest.clearAllMocks();
+      const directPayload = {
+        roomId: null,
+        recipientId: 2,
+        actorId: 1,
+      };
+      gateway.onMessagesUnpinnedAll(directPayload);
+      expect(serverMock.to).toHaveBeenCalledWith('2');
+      expect(serverMock.to).toHaveBeenCalledWith('1');
+      expect(serverMock.emit).toHaveBeenCalledWith(
+        ETextRoomEvent.MESSAGES_UNPINNED_ALL,
+        directPayload,
+      );
+    });
+  });
 });

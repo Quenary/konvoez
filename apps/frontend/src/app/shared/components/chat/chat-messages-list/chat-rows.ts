@@ -1,3 +1,4 @@
+import { EMessageKind } from '@konvoez/shared';
 import {
   messageMediaFrame,
   messageHasMedia,
@@ -10,6 +11,11 @@ export type MessageSeriesPosition = 'single' | 'first' | 'middle' | 'last';
 export type ChatRow =
   | { readonly kind: 'skeleton-top'; readonly key: 'skel-top' }
   | { readonly kind: 'divider'; readonly key: 'divider' }
+  | {
+      readonly kind: 'service';
+      readonly key: string;
+      readonly message: IMessageEntity;
+    }
   | {
       readonly kind: 'message';
       readonly key: string;
@@ -42,6 +48,14 @@ export function buildChatRows(input: ChatRowsInput): ChatRow[] {
   for (const message of input.messages) {
     if (message.id === input.unreadDividerMessageId) {
       rows.push({ kind: 'divider', key: 'divider' });
+    }
+    if (message.kind === EMessageKind.MESSAGE_PINNED) {
+      rows.push({
+        kind: 'service',
+        key: messageRowKey(message),
+        message,
+      });
+      continue;
     }
     rows.push({
       kind: 'message',
@@ -92,6 +106,7 @@ function adjacentMessage(
 
 export const SKELETON_ROW_SIZE = 48;
 export const DIVIDER_ROW_SIZE = 32;
+export const SERVICE_ROW_SIZE = 36;
 const MESSAGE_BASE_SIZE = 56;
 const TEXT_LINE_SIZE = 20;
 const CHARS_PER_LINE = 60;
@@ -112,6 +127,9 @@ export function estimateChatRowSize(row: ChatRow, listWidth: number): number {
   }
   if (row.kind === 'divider') {
     return DIVIDER_ROW_SIZE;
+  }
+  if (row.kind === 'service') {
+    return SERVICE_ROW_SIZE;
   }
   const message = row.message;
   const length = textLength(message.content ?? '');
@@ -141,6 +159,7 @@ export function isReadTrackable(
   currentUserId: number | null,
 ): boolean {
   return (
+    message.kind !== EMessageKind.MESSAGE_PINNED &&
     message.senderId !== currentUserId &&
     !message.isRead &&
     !message.isPendingCreate
