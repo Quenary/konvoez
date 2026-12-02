@@ -13,6 +13,7 @@ export const AuthActions = createActionGroup({
   events: {
     initStart: emptyProps(),
     initEnd: props<{ user: IUserFull | null }>(),
+    serverUnreachable: emptyProps(),
     requestLogin: props<{ body: IAuthLogin }>(),
     requestLoginSuccess: props<{ user: IUserFull }>(),
     requestLoginError: props<{ error: HttpErrorResponse }>(),

@@ -37,6 +37,7 @@ GENERAL:
   DISABLE: Disable
 CONNECTION:
   PROBLEMS: Connection problems
+  RECONNECTING: Trying to connect…
 PROFILE:
   USERNAME: Username
   PASSWORD: Password

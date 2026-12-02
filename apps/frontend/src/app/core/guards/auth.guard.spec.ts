@@ -17,9 +17,9 @@ describe('authGuard', () => {
   let store: MockStore;
   let router: Router;
 
-  const executeGuard = () => {
+  const executeGuard = (url = '/text-room/5') => {
     return TestBed.runInInjectionContext(() =>
-      authGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+      authGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
     ) as Observable<boolean | UrlTree>;
   };
 
@@ -70,6 +70,7 @@ describe('authGuard', () => {
       user: mockUser,
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 
@@ -83,11 +84,30 @@ describe('authGuard', () => {
       user: null,
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 
     const result = await firstValueFrom(executeGuard());
     expect(result).toEqual(router.createUrlTree(['/auth']));
+  });
+
+  it('should return UrlTree to /reconnecting when the server is unreachable', async () => {
+    store.overrideSelector(selectAuth, {
+      init: true,
+      user: null,
+      loading: false,
+      twoFactorPending: false,
+      unreachable: true,
+    });
+    store.refreshState();
+
+    const result = await firstValueFrom(executeGuard('/text-room/5'));
+    expect(result).toEqual(
+      router.createUrlTree(['/reconnecting'], {
+        queryParams: { returnUrl: '/text-room/5' },
+      }),
+    );
   });
 
   it('should wait until init is true before emitting', () => {
@@ -104,6 +124,7 @@ describe('authGuard', () => {
       user: mockUser,
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 

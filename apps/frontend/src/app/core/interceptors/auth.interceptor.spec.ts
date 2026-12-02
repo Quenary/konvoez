@@ -1,5 +1,6 @@
 import {
   HttpClient,
+  HttpErrorResponse,
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
@@ -86,7 +87,9 @@ describe('authInterceptor', () => {
   it('dispatches sessionExpired once when refresh fails', async () => {
     store.overrideSelector(selectIsAuthorized, true);
     store.refreshState();
-    authApi.refresh.mockReturnValue(throwError(() => new Error('401')));
+    authApi.refresh.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 401 })),
+    );
 
     http.get(apiUrl).subscribe({ error: () => undefined });
     http.get(`${apiUrl}/b`).subscribe({ error: () => undefined });

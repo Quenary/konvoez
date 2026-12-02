@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal, type Signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, UrlTree } from '@angular/router';
@@ -6,7 +7,7 @@ import { provideStore, Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { TuiNotificationService } from '@taiga-ui/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
+import { filter, firstValueFrom, of, throwError } from 'rxjs';
 import {
   EVoiceSessionType,
   type IUserFull,
@@ -31,13 +32,15 @@ import { RoomsStore } from '@core/stores/rooms.store';
 import { SettingsStore } from '@core/stores/settings.store';
 import { DirectChatsStore } from '../../features/direct-chats/direct-chats.store';
 import { AuthApiService } from '@core/api/auth-api.service';
+import { IAppState } from '../../app.state';
 import { AuthEffects } from './auth.effects';
 import { authReducer } from './auth.reducer';
 import { AuthActions } from './auth.actions';
+import { selectAuth } from './auth.selectors';
 import { ProfileApiService } from '@core/api/profile-api.service';
 
 describe('AuthEffects logout', () => {
-  let store: Store;
+  let store: Store<IAppState>;
   let router: {
     navigate: ReturnType<typeof vi.fn>;
     parseUrl: ReturnType<typeof vi.fn>;
@@ -62,6 +65,10 @@ describe('AuthEffects logout', () => {
   let settingsStore: {
     language: ReturnType<typeof signal<TLanguage | null>>;
     setLanguage: ReturnType<typeof vi.fn>;
+  };
+  let authApi: {
+    logout: ReturnType<typeof vi.fn>;
+    me: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -99,6 +106,10 @@ describe('AuthEffects logout', () => {
       processedStream: signal<MediaStream | null>(null),
       analyserNode: signal<AnalyserNode | null>(null).asReadonly(),
     };
+    authApi = {
+      logout: vi.fn(() => of(undefined)),
+      me: vi.fn(),
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -108,7 +119,7 @@ describe('AuthEffects logout', () => {
         VoiceSessionService,
         { provide: VoiceRoomSocketToken, useValue: socket },
         { provide: Router, useValue: router },
-        { provide: AuthApiService, useValue: { logout: () => of(undefined) } },
+        { provide: AuthApiService, useValue: authApi },
         { provide: ProfileApiService, useValue: {} },
         { provide: UsersStore, useValue: { clear: vi.fn() } },
         { provide: SettingsStore, useValue: settingsStore },
@@ -187,7 +198,7 @@ describe('AuthEffects logout', () => {
       ],
     });
 
-    store = TestBed.inject(Store);
+    store = TestBed.inject(Store) as unknown as Store<IAppState>;
   });
 
   it('navigates to /auth and releases the mic when logout leaves a disconnected session', async () => {
@@ -272,5 +283,53 @@ describe('AuthEffects logout', () => {
     await vi.waitFor(() => {
       expect(settingsStore.setLanguage).toHaveBeenCalledWith('en');
     });
+  });
+
+  it.each([0, 503])(
+    'marks the server unreachable when me fails with status %s',
+    async (status) => {
+      authApi.me.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status })),
+      );
+
+      store.dispatch(AuthActions.initStart());
+
+      const auth = await firstValueFrom(
+        store.select(selectAuth).pipe(filter((state) => state.init)),
+      );
+      expect(auth.user).toBeNull();
+      expect(auth.unreachable).toBe(true);
+    },
+  );
+
+  it('clears the session when me rejects the user', async () => {
+    authApi.me.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 401 })),
+    );
+
+    store.dispatch(AuthActions.initStart());
+
+    const auth = await firstValueFrom(
+      store.select(selectAuth).pipe(filter((state) => state.init)),
+    );
+    expect(auth.user).toBeNull();
+    expect(auth.unreachable).toBe(false);
+  });
+
+  it('stores the user when me succeeds', async () => {
+    const user = {
+      id: 1,
+      username: 'test',
+      language: 'en',
+    } as IUserFull;
+    authApi.me.mockReturnValue(of(user));
+
+    store.dispatch(AuthActions.initStart());
+
+    const auth = await firstValueFrom(
+      store.select(selectAuth).pipe(filter((state) => state.user != null)),
+    );
+    expect(auth.user).toEqual(user);
+    expect(auth.unreachable).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { AuthActions } from './auth.actions';
+import { isServerUnreachable } from './is-server-unreachable';
 import {
   catchError,
   filter,
@@ -50,7 +51,13 @@ export class AuthEffects {
       switchMap(() =>
         this.authApiService.me().pipe(
           map((user) => AuthActions.initEnd({ user })),
-          catchError(() => of(AuthActions.initEnd({ user: null }))),
+          catchError((error: unknown) =>
+            of(
+              isServerUnreachable(error)
+                ? AuthActions.serverUnreachable()
+                : AuthActions.initEnd({ user: null }),
+            ),
+          ),
         ),
       ),
     ),

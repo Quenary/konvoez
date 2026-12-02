@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { provideMockStore, MockStore } from '@ngrx/store/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, throwError } from 'rxjs';
@@ -46,30 +47,51 @@ describe('TokenRefreshService', () => {
     expect(store.dispatch).not.toHaveBeenCalled();
   });
 
-  it('dispatches sessionExpired once when refresh fails while authorized', async () => {
-    store.overrideSelector(selectIsAuthorized, true);
-    store.refreshState();
-    authApi.refresh.mockReturnValue(throwError(() => new Error('401')));
+  it.each([401, 403])(
+    'dispatches sessionExpired once when refresh returns %s while authorized',
+    async (status) => {
+      store.overrideSelector(selectIsAuthorized, true);
+      store.refreshState();
+      authApi.refresh.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status })),
+      );
 
-    const first = service.refresh();
-    const second = service.refresh();
+      const first = service.refresh();
+      const second = service.refresh();
 
-    const [a, b] = await Promise.all([first, second]);
-    expect(a).toBe(false);
-    expect(b).toBe(false);
-    expect(authApi.refresh).toHaveBeenCalledTimes(1);
-    expect(store.dispatch).toHaveBeenCalledTimes(1);
-    expect(store.dispatch).toHaveBeenCalledWith(AuthActions.sessionExpired());
-  });
+      const [a, b] = await Promise.all([first, second]);
+      expect(a).toBe(false);
+      expect(b).toBe(false);
+      expect(authApi.refresh).toHaveBeenCalledTimes(1);
+      expect(store.dispatch).toHaveBeenCalledTimes(1);
+      expect(store.dispatch).toHaveBeenCalledWith(AuthActions.sessionExpired());
+    },
+  );
 
   it('does not dispatch sessionExpired when refresh fails while logged out', async () => {
     store.overrideSelector(selectIsAuthorized, false);
     store.refreshState();
-    authApi.refresh.mockReturnValue(throwError(() => new Error('401')));
+    authApi.refresh.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 401 })),
+    );
 
     expect(await service.refresh()).toBe(false);
     expect(store.dispatch).not.toHaveBeenCalled();
   });
+
+  it.each([0, 503])(
+    'keeps the session when refresh fails with status %s',
+    async (status) => {
+      store.overrideSelector(selectIsAuthorized, true);
+      store.refreshState();
+      authApi.refresh.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status })),
+      );
+
+      expect(await service.refresh()).toBe(false);
+      expect(store.dispatch).not.toHaveBeenCalled();
+    },
+  );
 
   it('starts a new request after the previous flight settles', async () => {
     await service.refresh();

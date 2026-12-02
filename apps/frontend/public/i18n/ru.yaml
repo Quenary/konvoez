@@ -37,6 +37,7 @@ GENERAL:
   DISABLE: Отключить
 CONNECTION:
   PROBLEMS: Проблемы с подключением
+  RECONNECTING: Пробуем подключиться…
 PROFILE:
   USERNAME: Имя пользователя
   PASSWORD: Пароль
