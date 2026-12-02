@@ -147,6 +147,7 @@ describe('ChatMessagesListComponent', () => {
     hasMoreAfter: signal<boolean>(false),
     loadingOlder: signal(false),
     loadingNewer: signal(false),
+    edgeRetryToken: signal(0),
     scrollToLatestToken: signal(0),
     windowVersion: signal(0),
     reloadingWindow: signal(false),
@@ -159,6 +160,7 @@ describe('ChatMessagesListComponent', () => {
     hasMoreAfter: signal(false),
     loadingOlder: signal(false),
     loadingNewer: signal(false),
+    edgeRetryToken: signal(0),
     requestPinnedPrevPage: vi.fn(),
     requestPinnedNextPage: vi.fn(),
     jumpToPinnedMessage: vi.fn(),
@@ -196,6 +198,7 @@ describe('ChatMessagesListComponent', () => {
     mockChatStore.hasMoreBefore.set(false);
     mockChatStore.loadingOlder.set(false);
     mockChatStore.loadingNewer.set(false);
+    mockChatStore.edgeRetryToken.set(0);
     mockChatStore.scrollToLatestToken.set(0);
     mockChatStore.windowVersion.set(0);
     mockChatStore.reloadingWindow.set(false);
@@ -204,6 +207,7 @@ describe('ChatMessagesListComponent', () => {
     mockPinnedStore.hasMoreAfter.set(false);
     mockPinnedStore.loadingOlder.set(false);
     mockPinnedStore.loadingNewer.set(false);
+    mockPinnedStore.edgeRetryToken.set(0);
     mockPinnedStore.isViewOpen.set(false);
     mockUnreadCountsStore.rooms.set({});
     mockUnreadCountsStore.direct.set({});
@@ -509,6 +513,39 @@ describe('ChatMessagesListComponent', () => {
       mockChatStore.loadingOlder.set(false);
       await settle();
       expect(mockChatStore.requestPrevPage).toHaveBeenCalledTimes(2);
+    });
+
+    it('requests another older page when the failed-page cooldown ends', async () => {
+      await finishJump();
+      mockChatStore.hasMoreBefore.set(true);
+      await scrollTo(3300);
+      expect(mockChatStore.requestPrevPage).toHaveBeenCalledTimes(1);
+
+      mockChatStore.requestPrevPage.mockClear();
+      await settle();
+      expect(mockChatStore.requestPrevPage).not.toHaveBeenCalled();
+
+      mockChatStore.edgeRetryToken.set(1);
+      await settle();
+      expect(mockChatStore.requestPrevPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('requests another older pinned page when the failed-page cooldown ends', async () => {
+      fixture.componentRef.setInput('variant', 'pinned');
+      mockPinnedStore.messages.set(mockMessages);
+      await finishJump();
+      mockPinnedStore.hasMoreBefore.set(true);
+      await scrollTo(3300);
+      expect(mockPinnedStore.requestPinnedPrevPage).toHaveBeenCalledTimes(1);
+
+      mockPinnedStore.requestPinnedPrevPage.mockClear();
+      await settle();
+      expect(mockPinnedStore.requestPinnedPrevPage).not.toHaveBeenCalled();
+
+      mockPinnedStore.edgeRetryToken.set(1);
+      await settle();
+      expect(mockPinnedStore.requestPinnedPrevPage).toHaveBeenCalledTimes(1);
+      expect(mockChatStore.requestPrevPage).not.toHaveBeenCalled();
     });
 
     it('does not request pages while a jump reloads the window', async () => {

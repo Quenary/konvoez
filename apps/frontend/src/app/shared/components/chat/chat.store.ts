@@ -52,6 +52,7 @@ import {
   switchMap,
   takeUntil,
   tap,
+  timer,
 } from 'rxjs';
 import { ChatApiService } from '@core/api/chat-api.service';
 import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
@@ -94,6 +95,11 @@ type ChatState = {
   missedLiveWhileBehind: boolean;
   loadingOlder: boolean;
   loadingNewer: boolean;
+  /**
+   * Bumped when the cooldown after a failed older or newer page ends, so the
+   * list can retry that edge if the viewport is still there.
+   */
+  edgeRetryToken: number;
   scrollToLatestToken: number;
   /**
    * Bumped when a jump replaces the loaded window with a slice around a
@@ -152,6 +158,9 @@ function toOutgoingMessageEntity(
   };
 }
 
+/** Pause before the list retries an older or newer page that failed. */
+export const EDGE_PAGE_RETRY_MS = 1000;
+
 /**
  * Open chat session state. Provide on ChatComponent — not root.
  */
@@ -170,6 +179,7 @@ export const ChatStore = signalStore(
     missedLiveWhileBehind: false,
     loadingOlder: false,
     loadingNewer: false,
+    edgeRetryToken: 0,
     scrollToLatestToken: 0,
     windowVersion: 0,
     reloadingWindow: false,
@@ -439,6 +449,21 @@ export const ChatStore = signalStore(
         ),
       );
 
+      /**
+       * Keeps the single-flight gate shut after a failed edge page. The list
+       * retries only when `edgeRetryToken` changes, and only if still in range.
+       */
+      const pauseFailedEdge = () =>
+        timer(EDGE_PAGE_RETRY_MS).pipe(
+          takeUntil(chatSwitch$),
+          tap(() =>
+            patchState(store, {
+              edgeRetryToken: store.edgeRetryToken() + 1,
+            }),
+          ),
+          switchMap(() => EMPTY),
+        );
+
       const loadOlderMethod = rxMethod<void>(
         pipe(
           exhaustMap(() => {
@@ -473,7 +498,8 @@ export const ChatStore = signalStore(
                 }),
                 catchError((error) => {
                   showError(error);
-                  return EMPTY;
+                  patchState(store, { loadingOlder: false });
+                  return pauseFailedEdge();
                 }),
                 finalize(() => patchState(store, { loadingOlder: false })),
               );
@@ -520,7 +546,8 @@ export const ChatStore = signalStore(
                 }),
                 catchError((error) => {
                   showError(error);
-                  return EMPTY;
+                  patchState(store, { loadingNewer: false });
+                  return pauseFailedEdge();
                 }),
                 finalize(() => patchState(store, { loadingNewer: false })),
               );
@@ -663,6 +690,7 @@ export const ChatStore = signalStore(
             missedLiveWhileBehind: false,
             loadingOlder: false,
             loadingNewer: false,
+            edgeRetryToken: 0,
             reloadingWindow: false,
           });
           socket.emit(ETextRoomEvent.JOIN, { roomId, recipientId });
@@ -692,6 +720,7 @@ export const ChatStore = signalStore(
             missedLiveWhileBehind: false,
             loadingOlder: false,
             loadingNewer: false,
+            edgeRetryToken: 0,
             reloadingWindow: false,
           });
         },

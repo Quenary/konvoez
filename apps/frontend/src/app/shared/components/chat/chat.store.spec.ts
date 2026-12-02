@@ -9,7 +9,7 @@ import { ChatApiService } from '@core/api/chat-api.service';
 import { AttachmentsApiService } from '@core/chat/outgoing/attachments-api.service';
 import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
-import { ChatStore, EMessageStatus } from './chat.store';
+import { ChatStore, EDGE_PAGE_RETRY_MS, EMessageStatus } from './chat.store';
 import { PinnedChatStore } from './pinned-chat.store';
 import { OutgoingMessagesStore } from '@core/chat/outgoing/outgoing-messages.store';
 import {
@@ -1754,6 +1754,115 @@ describe('ChatStore', () => {
       expect(store.loadingNewer()).toBe(false);
     });
 
+    it.each([
+      {
+        edge: 'older',
+        request: () => store.requestPrevPage(),
+        loading: () => store.loadingOlder(),
+      },
+      {
+        edge: 'newer',
+        request: () => store.requestNextPage(),
+        loading: () => store.loadingNewer(),
+      },
+    ])(
+      'waits out the cooldown before another $edge page',
+      ({ request, loading }) => {
+        apiService.list.mockReturnValueOnce(
+          of(
+            mockListResponse([message1, message2WithReply], {
+              hasMoreBefore: true,
+              hasMoreAfter: true,
+            }),
+          ),
+        );
+        store.join({ kind: 'room', id: 10 });
+        apiService.list.mockClear();
+        apiService.list.mockReturnValue(
+          throwError(() => new Error('list failed')),
+        );
+
+        vi.useFakeTimers();
+        try {
+          request();
+          expect(apiService.list).toHaveBeenCalledTimes(1);
+          expect(loading()).toBe(false);
+          expect(store.edgeRetryToken()).toBe(0);
+
+          request();
+          expect(apiService.list).toHaveBeenCalledTimes(1);
+
+          vi.advanceTimersByTime(EDGE_PAGE_RETRY_MS - 1);
+          request();
+          expect(apiService.list).toHaveBeenCalledTimes(1);
+          expect(store.edgeRetryToken()).toBe(0);
+
+          vi.advanceTimersByTime(1);
+          expect(store.edgeRetryToken()).toBe(1);
+          request();
+          expect(apiService.list).toHaveBeenCalledTimes(2);
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    );
+
+    it('requests the next older page immediately after a successful one', () => {
+      apiService.list.mockReturnValueOnce(
+        of(
+          mockListResponse([message1, message2WithReply], {
+            hasMoreBefore: true,
+          }),
+        ),
+      );
+      store.join({ kind: 'room', id: 10 });
+      apiService.list.mockClear();
+      apiService.list.mockReturnValue(
+        of(
+          mockListResponse([{ ...message1, id: 'msg-0' }], {
+            hasMoreBefore: true,
+          }),
+        ),
+      );
+
+      store.requestPrevPage();
+      expect(apiService.list).toHaveBeenCalledTimes(1);
+      store.requestPrevPage();
+      expect(apiService.list).toHaveBeenCalledTimes(2);
+      expect(store.edgeRetryToken()).toBe(0);
+    });
+
+    it('drops a failed-page cooldown when the chat changes', () => {
+      apiService.list.mockReturnValueOnce(
+        of(
+          mockListResponse([message1, message2WithReply], {
+            hasMoreBefore: true,
+          }),
+        ),
+      );
+      store.join({ kind: 'room', id: 10 });
+      apiService.list.mockClear();
+      apiService.list.mockReturnValue(
+        throwError(() => new Error('list failed')),
+      );
+
+      vi.useFakeTimers();
+      try {
+        store.requestPrevPage();
+        expect(store.edgeRetryToken()).toBe(0);
+
+        apiService.list.mockReturnValue(of(mockListResponse([message1])));
+        store.join({ kind: 'room', id: 11 });
+        apiService.list.mockClear();
+
+        vi.advanceTimersByTime(EDGE_PAGE_RETRY_MS);
+        expect(store.edgeRetryToken()).toBe(0);
+        expect(apiService.list).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('should reset loading flags on join', () => {
       apiService.list.mockReturnValueOnce(
         of(
@@ -2232,6 +2341,48 @@ describe('ChatStore', () => {
       );
       expect(pinnedStore.messages().map((item) => item.id)).toEqual(['pin-1']);
       expect(store.searchQuery()).toBeNull();
+    });
+
+    it('waits out the cooldown before another older pinned page', () => {
+      apiService.list.mockImplementation(
+        (body: { pinned?: boolean; beforeId?: string | null }) => {
+          if (!body.pinned) {
+            return of(mockListResponse([message1, message2WithReply]));
+          }
+          if (body.beforeId) {
+            return throwError(() => new Error('pinned list failed'));
+          }
+          return of(
+            mockListResponse([pinned1, pinned2], {
+              total: 3,
+              hasMoreBefore: true,
+            }),
+          );
+        },
+      );
+      store.join({ kind: 'room', id: 10 });
+      pinnedStore.openPinnedView();
+      expect(pinnedStore.hasMoreBefore()).toBe(true);
+      apiService.list.mockClear();
+
+      vi.useFakeTimers();
+      try {
+        pinnedStore.requestPinnedPrevPage();
+        expect(apiService.list).toHaveBeenCalledTimes(1);
+        expect(pinnedStore.loadingOlder()).toBe(false);
+        expect(pinnedStore.edgeRetryToken()).toBe(0);
+
+        pinnedStore.requestPinnedPrevPage();
+        expect(apiService.list).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(EDGE_PAGE_RETRY_MS);
+        expect(pinnedStore.edgeRetryToken()).toBe(1);
+
+        pinnedStore.requestPinnedPrevPage();
+        expect(apiService.list).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('applies a pinned search that starts while a page is still loading', () => {

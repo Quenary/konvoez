@@ -52,9 +52,15 @@ import {
   switchMap,
   takeUntil,
   tap,
+  timer,
 } from 'rxjs';
 import { ChatApiService } from '@core/api/chat-api.service';
-import { ChatStore, IMessageEntity, toMessageEntity } from './chat.store';
+import {
+  ChatStore,
+  EDGE_PAGE_RETRY_MS,
+  IMessageEntity,
+  toMessageEntity,
+} from './chat.store';
 import {
   ChatTarget,
   chatTargetToApiIds,
@@ -67,6 +73,11 @@ type PinnedChatState = {
   hasMoreAfter: boolean;
   loadingOlder: boolean;
   loadingNewer: boolean;
+  /**
+   * Bumped when the cooldown after a failed older or newer page ends, so the
+   * list can retry that edge if the viewport is still there.
+   */
+  edgeRetryToken: number;
   total: number;
   searchQuery: string | null;
   activeId: string | null;
@@ -91,6 +102,7 @@ function freshPinState(): PinnedChatState {
     hasMoreAfter: false,
     loadingOlder: false,
     loadingNewer: false,
+    edgeRetryToken: 0,
     total: 0,
     searchQuery: null,
     activeId: null,
@@ -554,7 +566,23 @@ export const PinnedChatStore = signalStore(
           }),
           catchError((error) => {
             showError(error);
-            return EMPTY;
+            if (mode === 'replace') {
+              return EMPTY;
+            }
+            patchState(store, {
+              ...(mode === 'older' ? { loadingOlder: false } : {}),
+              ...(mode === 'newer' ? { loadingNewer: false } : {}),
+            });
+            // `loadPinnedPage` cancels this pause when a search replaces the page.
+            return timer(EDGE_PAGE_RETRY_MS).pipe(
+              takeUntil(chatSwitch$),
+              tap(() =>
+                patchState(store, {
+                  edgeRetryToken: store.edgeRetryToken() + 1,
+                }),
+              ),
+              switchMap(() => EMPTY),
+            );
           }),
           finalize(() => {
             if (mode !== 'replace' && replaceInFlight) {
@@ -571,8 +599,8 @@ export const PinnedChatStore = signalStore(
       };
 
       /**
-       * A new search replaces whatever page is in flight. Older and newer
-       * pages stay single-flight, and a search cancels them.
+       * A new search replaces whatever page is in flight, including the pause
+       * after a failed older or newer page. Those pages stay single-flight.
        */
       const loadPinnedPage = rxMethod<'replace' | 'older' | 'newer'>(
         (mode$) => {

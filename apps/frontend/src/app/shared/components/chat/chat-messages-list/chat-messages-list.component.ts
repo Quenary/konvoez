@@ -340,8 +340,9 @@ export class ChatMessagesListComponent {
     });
 
     // Prefetch by pixel distance from an edge, well before the user reaches
-    // it, so a fast fling keeps running into already loaded history. Loading
-    // flags re-run this after each page, which repeats it while still close.
+    // it, so a fast fling keeps running into already loaded history. A loaded
+    // page re-runs this and repeats while the viewport stays close. A failed
+    // page waits out its cooldown (`edgeRetryToken`) before the next try.
     effect(() => {
       const variant = this.variant();
       const offset = this.virtualizer.scrollOffset() ?? 0;
@@ -355,6 +356,8 @@ export class ChatMessagesListComponent {
       const pinnedHasMoreAfter = this.pinnedStore.hasMoreAfter();
       const chatHasMoreBefore = this.chatStore.hasMoreBefore();
       const chatHasMoreAfter = this.chatStore.hasMoreAfter();
+      this.chatStore.edgeRetryToken();
+      this.pinnedStore.edgeRetryToken();
       const loadingOlder =
         variant === 'pinned' ? pinnedLoadingOlder : chatLoadingOlder;
       const loadingNewer =
