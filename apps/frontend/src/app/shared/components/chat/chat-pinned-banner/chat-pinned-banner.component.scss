@@ -90,15 +90,22 @@
   }
 
   &-preview {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
     font-size: 0.8125rem;
     line-height: 1.25;
     color: var(--tui-text-secondary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+
+    [tuiFade] {
+      flex: 0 1 auto;
+      min-width: 0;
+      white-space: nowrap;
+    }
   }
 
   &-author {
+    flex-shrink: 0;
     font-weight: 500;
   }
 

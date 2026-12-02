@@ -13,13 +13,16 @@
 }
 
 .chat-system-item-line {
-  flex: 1 1 auto;
+  flex: 1 0 1.25rem;
   height: 1px;
   background-color: var(--tui-border-normal);
   opacity: 0.6;
 }
 
 .chat-system-item-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   font: var(--tui-font-text-xs);
   color: var(--tui-text-secondary);
   white-space: nowrap;

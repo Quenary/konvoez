@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TuiButton, TuiHint } from '@taiga-ui/core';
-import { TuiAutoColorPipe } from '@taiga-ui/kit';
+import { TuiAutoColorPipe, TuiFade } from '@taiga-ui/kit';
 import { EAttachmentKind } from '@konvoez/shared';
 import { RolesStore } from '@core/stores/roles.store';
 import { UsersStore } from '@core/stores/users.store';
@@ -30,6 +30,7 @@ const MAX_VISIBLE_SEGMENTS = 4;
     TextContentPipe,
     TuiAutoColorPipe,
     TuiButton,
+    TuiFade,
     TuiHint,
   ],
   templateUrl: './chat-pinned-banner.component.html',

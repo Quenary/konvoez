@@ -35,6 +35,7 @@ describe('ChatSystemItemComponent', () => {
       '.chat-system-item-text',
     );
     expect(textEl?.textContent?.trim()).toBe('Unread messages');
+    expect(textEl?.hasAttribute('tuiFade')).toBe(true);
   });
 
   it('should project content when text input is not provided', () => {
@@ -45,5 +46,6 @@ describe('ChatSystemItemComponent', () => {
       '.chat-system-item-text',
     );
     expect(textEl?.textContent?.trim()).toBe('Projected text');
+    expect(textEl?.hasAttribute('tuiFade')).toBe(true);
   });
 });

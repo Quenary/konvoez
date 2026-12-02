@@ -43,9 +43,9 @@
             msg.content
               | textContent: isRoom() : usersById() : rolesStore.rolesById();
           @if (preview) {
-            <span>{{ preview }}</span>
+            <span tuiFade>{{ preview }}</span>
           } @else if (attachmentLabel(); as files) {
-            <span>📎 {{ files }}</span>
+            <span tuiFade>📎 {{ files }}</span>
           }
         </div>
       </div>

@@ -92,6 +92,7 @@ describe('ChatPinnedBannerComponent', () => {
     expect(el.querySelector('.pinned-banner-preview')?.textContent).toContain(
       'Important announcement',
     );
+    expect(el.querySelector('.pinned-banner-preview [tuiFade]')).toBeTruthy();
     expect(
       el.querySelector<HTMLElement>('.pinned-banner-author')?.style.color,
     ).not.toBe('');
@@ -159,5 +160,6 @@ describe('ChatPinnedBannerComponent', () => {
     expect(el.querySelector('.pinned-banner-preview')?.textContent).toContain(
       'photo.png',
     );
+    expect(el.querySelector('.pinned-banner-preview [tuiFade]')).toBeTruthy();
   });
 });

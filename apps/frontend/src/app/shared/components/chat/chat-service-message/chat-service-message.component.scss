@@ -15,7 +15,6 @@
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    max-width: min(72vw, 28rem);
     padding: 0.125rem 0.5rem;
     border: none;
     border-radius: var(--tui-radius-s);
@@ -23,8 +22,6 @@
     color: inherit;
     font: inherit;
     cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
     transition: background-color 0.15s ease;
 
