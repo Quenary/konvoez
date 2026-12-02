@@ -1,3 +1,20 @@
+## 2.2.0 (2026-12-02)
+
+### Features
+
+- **server:** pinned messages ([#93](https://github.com/Quenary/konvoez/issues/93))
+
+### Bug Fixes
+
+- **frontend:** pause chat history paging after a failed page ([7193913a](https://github.com/Quenary/konvoez/commit/7193913a))
+- **frontend:** show one error toast while the same failure is already visible ([1a2629ff](https://github.com/Quenary/konvoez/commit/1a2629ff))
+- **frontend:** keep the chat mounted under the pinned view ([bc284c26](https://github.com/Quenary/konvoez/commit/bc284c26))
+- **frontend:** show a reconnecting screen when startup cannot reach the server ([b97874af](https://github.com/Quenary/konvoez/commit/b97874af))
+
+### Styles
+
+- **frontend:** system messages and pinned banner text overflow with tuiFade ([b46644b1](https://github.com/Quenary/konvoez/commit/b46644b1))
+
 ## 2.1.0 (2026-11-26)
 
 ### Features
