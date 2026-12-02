@@ -28,7 +28,7 @@ import {
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import {
   DEFAULT_ECHO_CANCELLATION,
   DEFAULT_INPUT_GAIN,
@@ -216,6 +216,13 @@ export const SettingsStore = signalStore(
           defaultSettingValues[ESettingKey.ATTACHMENTS_KEEP_DAYS]
         );
       }),
+      maxPinnedMessages: computed(() => {
+        const item = entityMap()[ESettingKey.MAX_PINNED_MESSAGES];
+        return (
+          (item?.value as number | undefined) ??
+          defaultSettingValues[ESettingKey.MAX_PINNED_MESSAGES]
+        );
+      }),
       voiceMaxBitrateKbps: computed(() => {
         const item = entityMap()[ESettingKey.VOICE_MAX_BITRATE_KBPS];
         return (
@@ -244,19 +251,12 @@ export const SettingsStore = signalStore(
       speakerService = inject(SpeakerService),
       translateService = inject(TranslateService),
       tuiNotificationsService = inject(TuiNotificationService),
-      apiErrorService = inject(ApiErrorService),
+      errorNotificationService = inject(ErrorNotificationService),
       themeService = inject(ThemeService),
       localeService = inject(LocaleService),
     ) => {
       const showError = (error: unknown): void => {
-        tuiNotificationsService
-          .open(apiErrorService.translate(error, 'GENERAL.REQ_ERR'), {
-            appearance: 'negative',
-            autoClose: 5000,
-            closable: true,
-            label: translateService.instant('GENERAL.REQ_ERR'),
-          })
-          .subscribe();
+        errorNotificationService.showRequestError(error);
       };
 
       const persistLocal = (): void => {

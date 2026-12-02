@@ -25,6 +25,7 @@ The **unread divider** is placed before the first unread message of the initial 
 ## Reading and unread counts
 
 - Opening a chat does not clear its unread count. A message is marked read when at least half of it is visible in the list after scrolling has settled; messages that only scroll past are not marked. Requests are idempotent and are not repeated within the same session.
+- Service messages do not count as unread messages and are excluded from read tracking.
 - The **scroll-to-bottom** button appears when the list is far from the bottom (more than 200 px) or newer pages exist. It shows the unread count; clicking it marks the chat as read and loads the latest page. Scrolling to the bottom alone does not mark everything as read.
 - **Read-all** marks other users' messages up to the newest message at that moment as read; messages that arrive later stay unread. It targets exactly one chat, either a room or a direct recipient.
 

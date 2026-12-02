@@ -1,134 +1,128 @@
-<header
-  tuiHeader
-  class="room-header">
-  <app-header-back-button [to]="backRoute()" />
-  @if (title(); as currentTitle) {
-    <h2
-      tuiTitle
-      role="button"
-      tabindex="0"
-      (click)="headerClick.emit()"
-      (keydown.enter)="headerClick.emit()">
-      <tui-badged-content class="header-avatar-badge">
-        @if (isOnline()) {
-          <tui-badge-notification
-            size="s"
-            tuiSlot="bottom"
-            class="online-badge" />
-        }
-        @if (avatarIcon(); as icon) {
-          <div
-            tuiAvatar
-            size="s"
-            class="header-avatar">
-            <tui-icon [icon]="icon" />
-          </div>
-        } @else {
-          <app-room-avatar
-            size="s"
-            class="header-avatar"
-            [name]="currentTitle"
-            [initialsSource]="initialsSource()"
-            [avatarUrl]="avatarUrl()"
-            [color]="identityColor()"
-            [priority]="true" />
-        }
-      </tui-badged-content>
-
-      <div class="header-title-text">
-        <span
-          tuiFade
-          [style.color]="identityColor()">
-          {{ currentTitle }}
-        </span>
-        @if (showPresence()) {
+<div
+  class="chat-shell"
+  [class._covered]="pinnedStore.isViewOpen()"
+  [attr.inert]="pinnedStore.isViewOpen() ? '' : null">
+  <header
+    tuiHeader
+    class="room-header">
+    <app-header-back-button [to]="backRoute()" />
+    @if (title(); as currentTitle) {
+      <h2
+        tuiTitle
+        role="button"
+        tabindex="0"
+        (click)="headerClick.emit()"
+        (keydown.enter)="headerClick.emit()">
+        <tui-badged-content class="header-avatar-badge">
           @if (isOnline()) {
-            <span
-              tuiSubtitle
-              tuiFade
-              class="header-status _online">
-              {{ 'PRESENCE.ONLINE' | translate }}
-            </span>
-          } @else if (lastSeenAt() | lastSeen; as lastSeenText) {
-            <span
-              tuiSubtitle
-              tuiFade
-              class="header-status">
-              {{ lastSeenText }}
-            </span>
+            <tui-badge-notification
+              size="s"
+              tuiSlot="bottom"
+              class="online-badge" />
           }
-        }
-      </div>
-    </h2>
-  }
+          @if (avatarIcon(); as icon) {
+            <div
+              tuiAvatar
+              size="s"
+              class="header-avatar">
+              <tui-icon [icon]="icon" />
+            </div>
+          } @else {
+            <app-room-avatar
+              size="s"
+              class="header-avatar"
+              [name]="currentTitle"
+              [initialsSource]="initialsSource()"
+              [avatarUrl]="avatarUrl()"
+              [color]="identityColor()"
+              [priority]="true" />
+          }
+        </tui-badged-content>
 
-  <aside tuiAccessories>
-    <ng-content select="[chatHeaderActions]" />
+        <div class="header-title-text">
+          <span
+            tuiFade
+            [style.color]="identityColor()">
+            {{ currentTitle }}
+          </span>
+          @if (showPresence()) {
+            @if (isOnline()) {
+              <span
+                tuiSubtitle
+                tuiFade
+                class="header-status _online">
+                {{ 'PRESENCE.ONLINE' | translate }}
+              </span>
+            } @else if (lastSeenAt() | lastSeen; as lastSeenText) {
+              <span
+                tuiSubtitle
+                tuiFade
+                class="header-status">
+                {{ lastSeenText }}
+              </span>
+            }
+          }
+        </div>
+      </h2>
+    }
 
-    <button
-      tuiIconButton
-      appearance="flat"
-      size="s"
-      [iconStart]="icons.search"
-      type="button"
-      tuiHintAppearance="floating"
-      [tuiHint]="'GENERAL.SEARCH' | translate"
-      (click)="toggleSearch()">
-      {{ 'GENERAL.SEARCH' | translate }}
-    </button>
-  </aside>
+    <aside tuiAccessories>
+      <ng-content select="[chatHeaderActions]" />
 
-  @if (chatStore.isSearchOpen()) {
-    <tui-textfield
-      [iconStart]="icons.search"
-      [tuiTextfieldCleaner]="false"
-      class="search-textfield">
-      <input
-        tuiInput
-        [formControl]="searchControl"
-        [placeholder]="'ROOMS.SEARCH_MESSAGES' | translate"
-        tuiAutoFocus />
-      @if (searchControl.value) {
-        <button
-          tuiIconButton
-          appearance="flat"
-          size="xs"
-          [iconStart]="icons.close"
-          type="button"
-          tuiHintAppearance="floating"
-          [tuiHint]="'GENERAL.CANCEL' | translate"
-          (click)="clearSearch()">
-        </button>
-      }
       <button
         tuiIconButton
         appearance="flat"
-        size="xs"
-        [iconStart]="icons['chevron-up']"
+        size="s"
+        [iconStart]="icons.search"
         type="button"
         tuiHintAppearance="floating"
-        [tuiHint]="'GENERAL.CLOSE' | translate"
+        [tuiHint]="'GENERAL.SEARCH' | translate"
         (click)="toggleSearch()">
+        {{ 'GENERAL.SEARCH' | translate }}
       </button>
-    </tui-textfield>
-  }
-</header>
+    </aside>
 
-<div
-  class="chat-drop"
-  appFileDrop
-  (filesDropped)="onFilesDropped($event)">
-  <app-chat-messages-list />
-  <app-chat-editor
-    [draftKey]="draftKey()"
-    [mentionRoomId]="roomId()"
-    [editableMessage]="chatStore.editableMessage()"
-    [replyToMessage]="chatStore.replyToMessage()"
-    (submitted)="onMessageSubmitted($event)"
-    (edited)="onMessageEdited($event)"
-    (replyCancelled)="onReplyCancelled()"
-    (editCancelled)="onEditCancelled()" />
-  <div class="drop-overlay">
-    {{ 'ROOMS.DROP_FILES_HERE' | translate }}
+    @if (chatStore.isSearchOpen()) {
+      <app-chat-search-field
+        [control]="searchControl"
+        (cleared)="clearSearch()"
+        (closed)="toggleSearch()" />
+    }
+
+    @if (pinnedStore.total() > 0) {
+      <app-chat-pinned-banner
+        class="pinned-header-banner"
+        [total]="pinnedStore.total()"
+        [activeIndex]="pinnedStore.activeIndex()"
+        [activeMessage]="pinnedStore.activeMessage()"
+        [isRoom]="roomId() !== null"
+        (jumpClick)="pinnedStore.cycleAndJumpToActivePin()"
+        (expandClick)="pinnedStore.openPinnedView()" />
+    }
+  </header>
+
+  <div
+    class="chat-drop"
+    appFileDrop
+    (filesDropped)="onFilesDropped($event)">
+    <app-chat-messages-list />
+    <app-chat-editor
+      [draftKey]="draftKey()"
+      [mentionRoomId]="roomId()"
+      [editableMessage]="chatStore.editableMessage()"
+      [replyToMessage]="chatStore.replyToMessage()"
+      (submitted)="onMessageSubmitted($event)"
+      (edited)="onMessageEdited($event)"
+      (replyCancelled)="onReplyCancelled()"
+      (editCancelled)="onEditCancelled()" />
+    <div class="drop-overlay">
+      {{ 'ROOMS.DROP_FILES_HERE' | translate }}
+    </div>
   </div>
 </div>
+
+@if (pinnedStore.isViewOpen()) {
+  <app-chat-pinned-view
+    [canPin]="canPin()"
+    (closeView)="pinnedStore.closePinnedView()" />
+}

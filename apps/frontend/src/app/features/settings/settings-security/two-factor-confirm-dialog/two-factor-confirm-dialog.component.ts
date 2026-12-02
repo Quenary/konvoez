@@ -5,7 +5,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { injectContext } from '@taiga-ui/polymorpheus';
 import {
   TuiButton,
@@ -14,13 +14,12 @@ import {
   TuiIcon,
   TuiInput,
   TuiLabel,
-  TuiNotificationService,
   TuiTextfield,
 } from '@taiga-ui/core';
 import { TuiButtonLoading, TuiPassword } from '@taiga-ui/kit';
 import { TuiForm } from '@taiga-ui/layout';
 import { TwoFactorApiService } from '@core/api/two-factor-api.service';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import {
   createZodError,
   createZodFieldValidator,
@@ -60,9 +59,7 @@ export class TwoFactorConfirmDialogComponent {
     >();
 
   private readonly twoFactorApiService = inject(TwoFactorApiService);
-  private readonly apiErrorService = inject(ApiErrorService);
-  private readonly notificationService = inject(TuiNotificationService);
-  private readonly translateService = inject(TranslateService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
 
   protected readonly loading = signal(false);
 
@@ -109,14 +106,7 @@ export class TwoFactorConfirmDialogComponent {
           },
           error: (err) => {
             this.loading.set(false);
-            this.notificationService
-              .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-                appearance: 'negative',
-                autoClose: 5000,
-                closable: true,
-                label: this.translateService.instant('GENERAL.REQ_ERR'),
-              })
-              .subscribe();
+            this.errorNotificationService.showRequestError(err);
           },
         });
     } else {
@@ -129,14 +119,7 @@ export class TwoFactorConfirmDialogComponent {
           },
           error: (err) => {
             this.loading.set(false);
-            this.notificationService
-              .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-                appearance: 'negative',
-                autoClose: 5000,
-                closable: true,
-                label: this.translateService.instant('GENERAL.REQ_ERR'),
-              })
-              .subscribe();
+            this.errorNotificationService.showRequestError(err);
           },
         });
     }

@@ -12,6 +12,7 @@ import {
   ApiErrorCode,
   EAttachmentKind,
   EAttachmentStatus,
+  EMessageKind,
   IAttachment,
   ITextRoomMessage,
   IUserFull,
@@ -108,6 +109,9 @@ describe('OutgoingMessagesStore', () => {
       replyTo: null,
       reactions: [],
       mentions: { userIds: [], roleIds: [], everyone: false },
+      kind: EMessageKind.DEFAULT,
+      pinnedAt: null,
+      pinnedById: null,
     };
   }
 

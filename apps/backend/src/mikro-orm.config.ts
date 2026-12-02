@@ -13,6 +13,7 @@ import {
   MessageReadEntitySchema,
   MessageReactionEntitySchema,
   MessageSearchTokenEntitySchema,
+  PinnedMessageEntitySchema,
 } from './features/text-rooms/text-rooms.entity';
 import { InviteEntitySchema } from './features/invites/invites.entity';
 import {
@@ -28,6 +29,7 @@ import { KonvoezBaseEntitySchema } from '@shared/types/base.entity';
 import { getDefaultSqliteDbPath } from './shared/storage.utils';
 import { Migration20261116120000_Baseline } from './migrations/Migration20261116120000_Baseline';
 import { Migration20261125001229_AddUserLastSeenAndLastLogin } from './migrations/Migration20261125001229_AddUserLastSeenAndLastLogin';
+import { Migration20261128021457_AddPinnedMessages } from './migrations/Migration20261128021457_AddPinnedMessages';
 
 import { RoleEntitySchema } from './features/roles/roles.entity';
 
@@ -65,6 +67,7 @@ export async function createMikroOrmConfig() {
       TwoFactorRecoveryKeyEntitySchema,
       MessageAttachmentEntitySchema,
       MessageReactionEntitySchema,
+      PinnedMessageEntitySchema,
     ],
     extensions: [Migrator],
     migrations: {
@@ -77,6 +80,7 @@ export async function createMikroOrmConfig() {
       migrationsList: [
         Migration20261116120000_Baseline,
         Migration20261125001229_AddUserLastSeenAndLastLogin,
+        Migration20261128021457_AddPinnedMessages,
       ],
     },
   } satisfies Partial<Options>;

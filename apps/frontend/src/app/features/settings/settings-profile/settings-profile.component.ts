@@ -54,7 +54,7 @@ import {
 } from '@konvoez/shared';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ProfileApiService } from '@core/api/profile-api.service';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { PublicStore } from '@core/stores/public.store';
 import type { IUserDeleteDialogResult } from '@shared/components/user-delete-dialog/user-delete-dialog.component';
 import {
@@ -103,7 +103,7 @@ export class SettingsProfileComponent {
   private readonly profileApiService = inject(ProfileApiService);
   private readonly translateService = inject(TranslateService);
   private readonly tuiNotificationsService = inject(TuiNotificationService);
-  private readonly apiErrorService = inject(ApiErrorService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly dialogService = inject(TuiResponsiveDialogService);
   private readonly injector = inject(Injector);
   private readonly layoutService = inject(LayoutService);
@@ -269,15 +269,7 @@ export class SettingsProfileComponent {
             },
             error: (err) => {
               this.avatarUploadSub = undefined;
-              this.tuiNotificationsService.open(
-                this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'),
-                {
-                  appearance: 'negative',
-                  autoClose: 5000,
-                  closable: true,
-                  label: this.translateService.instant('GENERAL.REQ_ERR'),
-                },
-              );
+              this.showError(err);
             },
           });
       });
@@ -464,14 +456,7 @@ export class SettingsProfileComponent {
   }
 
   private showError(err: unknown): void {
-    this.tuiNotificationsService
-      .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-        appearance: 'negative',
-        autoClose: 5000,
-        closable: true,
-        label: this.translateService.instant('GENERAL.REQ_ERR'),
-      })
-      .subscribe();
+    this.errorNotificationService.showRequestError(err);
   }
 
   private async openDeleteDialog(): Promise<void> {

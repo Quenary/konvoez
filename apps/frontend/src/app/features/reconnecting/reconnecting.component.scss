@@ -1,0 +1,11 @@
+@use 'mixins' as mixins;
+
+@include mixins.auth-comp;
+
+:host section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 50%;
+  max-width: 90%;
+}

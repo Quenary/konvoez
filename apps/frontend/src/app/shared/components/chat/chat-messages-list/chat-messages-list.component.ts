@@ -8,6 +8,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  input,
   signal,
   untracked,
   viewChild,
@@ -25,8 +26,10 @@ import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
 import { IsVisibleDirective } from '@shared/directives/is-visible.directive';
 import { ChatMessageComponent } from '../chat-message/chat-message.component';
+import { ChatServiceMessageComponent } from '../chat-service-message/chat-service-message.component';
 import { ChatSystemItemComponent } from '../chat-system-item/chat-system-item.component';
 import { ChatStore, IMessageEntity } from '../chat.store';
+import { PinnedChatStore } from '../pinned-chat.store';
 import { ChatTarget } from '../chat-target';
 import {
   buildChatRows,
@@ -61,10 +64,52 @@ const JUMP_MAX_SETTLE_FRAMES = 60;
 
 import { icons } from '@constants';
 
+/**
+ * Visual edges of the inverted list. The greatest `start` is the oldest
+ * visible row (visual top); the smallest is the newest (visual bottom).
+ */
+function visibleEdgeMessageIds(
+  items: readonly { index: number; start: number; size?: number }[],
+  rows: readonly ChatRow[],
+  offset: number,
+  viewport: number,
+): { topId: string | null; bottomId: string | null } {
+  const viewEnd = offset + viewport;
+  let topId: string | null = null;
+  let topStart = -1;
+  let bottomId: string | null = null;
+  let bottomStart = Number.POSITIVE_INFINITY;
+  for (const item of items) {
+    const size = item.size ?? 1;
+    const end = item.start + size;
+    if (end <= offset || item.start >= viewEnd) {
+      continue;
+    }
+    const row = rows[item.index];
+    const id =
+      row?.kind === 'message' || row?.kind === 'service'
+        ? row.message.id
+        : null;
+    if (!id) {
+      continue;
+    }
+    if (item.start >= topStart) {
+      topStart = item.start;
+      topId = id;
+    }
+    if (item.start <= bottomStart) {
+      bottomStart = item.start;
+      bottomId = id;
+    }
+  }
+  return { topId, bottomId };
+}
+
 @Component({
   selector: 'app-chat-messages-list',
   imports: [
     ChatMessageComponent,
+    ChatServiceMessageComponent,
     ChatSystemItemComponent,
     IsVisibleDirective,
     VirtualMeasureDirective,
@@ -80,34 +125,8 @@ import { icons } from '@constants';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatMessagesListComponent {
-  private readonly chatStore = inject(ChatStore);
-  private readonly unreadCountsStore = inject(UnreadCountsStore);
-  private readonly readQueue = inject(MessageReadQueueService);
-  private readonly injector = inject(Injector);
-  private readonly currentUser = inject(Store).selectSignal(selectCurrentUser);
-
-  protected readonly icons = icons;
-  private readonly scrollContainerRef = viewChild.required<
-    unknown,
-    ElementRef<HTMLElement>
-  >('scrollContainer', {
-    read: ElementRef,
-  });
-
-  /**
-   * Newest first: the list is inverted, so index 0 sits at the visual bottom
-   * and scroll offset 0 is the latest message. Older pages are appended at
-   * the far end of the scroll range and never shift what is on screen.
-   */
-  protected readonly rows = computed(() =>
-    buildChatRows({
-      messages: this.chatStore.messages(),
-      unreadDividerMessageId: this.chatStore.unreadDividerMessageId(),
-      loadingOlder: this.chatStore.loadingOlder(),
-      loadingNewer: this.chatStore.loadingNewer(),
-    }).reverse(),
-  );
-
+  protected readonly chatStore = inject(ChatStore);
+  protected readonly pinnedStore = inject(PinnedChatStore);
   protected readonly virtualizer = inject(CHAT_VIRTUALIZER_FACTORY)(() => {
     const rows = this.rows();
     return {
@@ -125,6 +144,42 @@ export class ChatMessagesListComponent {
       isScrollingResetDelay: SCROLLING_RESET_DELAY_MS,
     };
   });
+  private readonly unreadCountsStore = inject(UnreadCountsStore);
+  private readonly readQueue = inject(MessageReadQueueService);
+  private readonly injector = inject(Injector);
+  private readonly currentUser = inject(Store).selectSignal(selectCurrentUser);
+
+  public readonly variant = input<'chat' | 'pinned'>('chat');
+
+  protected readonly icons = icons;
+
+  /**
+   * Newest first: the list is inverted, so index 0 sits at the visual bottom
+   * and scroll offset 0 is the latest message. Older pages are appended at
+   * the far end of the scroll range and never shift what is on screen.
+   */
+  protected readonly rows = computed(() => {
+    const variant = this.variant();
+    const messages =
+      variant === 'pinned'
+        ? this.pinnedStore.messages()
+        : this.chatStore.messages();
+    const loadingOlder =
+      variant === 'pinned'
+        ? this.pinnedStore.loadingOlder()
+        : this.chatStore.loadingOlder();
+    const loadingNewer =
+      variant === 'pinned'
+        ? this.pinnedStore.loadingNewer()
+        : this.chatStore.loadingNewer();
+    return buildChatRows({
+      messages,
+      unreadDividerMessageId:
+        variant === 'pinned' ? null : this.chatStore.unreadDividerMessageId(),
+      loadingOlder,
+      loadingNewer,
+    }).reverse();
+  });
 
   protected readonly virtualItems = this.virtualizer.getVirtualItems;
   protected readonly totalSize = this.virtualizer.getTotalSize;
@@ -135,18 +190,25 @@ export class ChatMessagesListComponent {
   protected readonly unreadCount = computed(() =>
     this.unreadCountsStore.chatUnreadCount(this.activeTarget()),
   );
-  private readonly farFromBottom = computed(
-    () => (this.virtualizer.scrollOffset() ?? 0) > SCROLL_BUTTON_DISTANCE_PX,
-  );
   protected readonly shouldShowScrollButton = computed(
     () => this.farFromBottom() || this.hasMoreAfter(),
-  );
-  private readonly activeTarget = computed((): ChatTarget | null =>
-    this.chatStore.target(),
   );
   /** Rooms show an avatar column, which already leaves room for the tail. */
   protected readonly roomChat = computed(
     () => this.activeTarget()?.kind === 'room',
+  );
+
+  private readonly scrollContainerRef = viewChild.required<
+    unknown,
+    ElementRef<HTMLElement>
+  >('scrollContainer', {
+    read: ElementRef,
+  });
+  private readonly farFromBottom = computed(
+    () => (this.virtualizer.scrollOffset() ?? 0) > SCROLL_BUTTON_DISTANCE_PX,
+  );
+  private readonly activeTarget = computed((): ChatTarget | null =>
+    this.chatStore.target(),
   );
   private readonly messagesById = computed(
     () =>
@@ -176,7 +238,9 @@ export class ChatMessagesListComponent {
   private positionedWindow = this.chatStore.windowVersion();
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.clearJumpFallback());
+    inject(DestroyRef).onDestroy(() => {
+      this.clearJumpFallback();
+    });
 
     // A new chat: reset positioning and wait for its first page.
     effect(() => {
@@ -193,7 +257,11 @@ export class ChatMessagesListComponent {
     // from scratch, like opening the chat with a deep link. Old offsets mean
     // nothing for the new rows, and a smooth scroll across them would crawl.
     effect(() => {
+      const variant = this.variant();
       const version = this.chatStore.windowVersion();
+      if (variant === 'pinned') {
+        return;
+      }
       untracked(() => {
         if (version === this.positionedWindow) {
           return;
@@ -205,8 +273,12 @@ export class ChatMessagesListComponent {
     });
 
     effect(() => {
-      const hasMessages = this.chatStore.messages().length > 0;
-      if (!hasMessages || this.positioned()) {
+      const variant = this.variant();
+      const count =
+        variant === 'pinned'
+          ? this.pinnedStore.messages().length
+          : this.chatStore.messages().length;
+      if (count === 0 || this.positioned()) {
         return;
       }
       untracked(() => {
@@ -219,7 +291,11 @@ export class ChatMessagesListComponent {
 
     // Own message sent: follow it to the bottom.
     effect(() => {
+      const variant = this.variant();
       const last = this.chatStore.messages().at(-1);
+      if (variant === 'pinned') {
+        return;
+      }
       const outgoingId = last?.outgoing ? last.id : null;
       untracked(() => {
         if (outgoingId && outgoingId !== this.lastOutgoingId) {
@@ -230,8 +306,9 @@ export class ChatMessagesListComponent {
     });
 
     effect(() => {
+      const variant = this.variant();
       const token = this.chatStore.scrollToLatestToken();
-      if (token === this.scrollToLatestTokenAtInit) {
+      if (variant === 'pinned' || token === this.scrollToLatestTokenAtInit) {
         return;
       }
       untracked(() =>
@@ -244,11 +321,12 @@ export class ChatMessagesListComponent {
 
     // Jump to a message requested after the chat was positioned.
     effect(() => {
+      const variant = this.variant();
       const targetId = this.chatStore.targetScrollMessageId();
       const positioned = this.positioned();
       const freshWindow =
         this.chatStore.windowVersion() !== this.positionedWindow;
-      if (!targetId || !positioned || freshWindow) {
+      if (variant === 'pinned' || !targetId || !positioned || freshWindow) {
         return;
       }
       untracked(() =>
@@ -262,31 +340,84 @@ export class ChatMessagesListComponent {
     });
 
     // Prefetch by pixel distance from an edge, well before the user reaches
-    // it, so a fast fling keeps running into already loaded history. Loading
-    // flags re-run this after each page, which repeats it while still close.
+    // it, so a fast fling keeps running into already loaded history. A loaded
+    // page re-runs this and repeats while the viewport stays close. A failed
+    // page waits out its cooldown (`edgeRetryToken`) before the next try.
     effect(() => {
+      const variant = this.variant();
       const offset = this.virtualizer.scrollOffset() ?? 0;
       const total = this.virtualizer.getTotalSize();
       const viewport = this.virtualizer.scrollRect()?.height ?? 0;
+      const pinnedLoadingOlder = this.pinnedStore.loadingOlder();
+      const pinnedLoadingNewer = this.pinnedStore.loadingNewer();
+      const chatLoadingOlder = this.chatStore.loadingOlder();
+      const chatLoadingNewer = this.chatStore.loadingNewer();
+      const pinnedHasMoreBefore = this.pinnedStore.hasMoreBefore();
+      const pinnedHasMoreAfter = this.pinnedStore.hasMoreAfter();
+      const chatHasMoreBefore = this.chatStore.hasMoreBefore();
+      const chatHasMoreAfter = this.chatStore.hasMoreAfter();
+      this.chatStore.edgeRetryToken();
+      this.pinnedStore.edgeRetryToken();
+      const loadingOlder =
+        variant === 'pinned' ? pinnedLoadingOlder : chatLoadingOlder;
+      const loadingNewer =
+        variant === 'pinned' ? pinnedLoadingNewer : chatLoadingNewer;
+      const hasMoreBefore =
+        variant === 'pinned' ? pinnedHasMoreBefore : chatHasMoreBefore;
+      const hasMoreAfter =
+        variant === 'pinned' ? pinnedHasMoreAfter : chatHasMoreAfter;
       const blocked =
         !this.positioned() ||
         this.jumping() ||
-        this.chatStore.reloadingWindow() ||
-        this.chatStore.loadingOlder() ||
-        this.chatStore.loadingNewer();
+        (variant === 'chat' && this.chatStore.reloadingWindow()) ||
+        loadingOlder ||
+        loadingNewer;
       if (blocked || viewport <= 0 || this.rows().length === 0) {
         return;
       }
       const threshold = viewport * PREFETCH_VIEWPORTS;
       untracked(() => {
-        if (
-          total - offset - viewport < threshold &&
-          this.chatStore.hasMoreBefore()
-        ) {
-          this.chatStore.requestPrevPage();
-        } else if (offset < threshold && this.chatStore.hasMoreAfter()) {
-          this.chatStore.requestNextPage();
+        if (total - offset - viewport < threshold && hasMoreBefore) {
+          if (variant === 'pinned') {
+            this.pinnedStore.requestPinnedPrevPage();
+          } else {
+            this.chatStore.requestPrevPage();
+          }
+        } else if (offset < threshold && hasMoreAfter) {
+          if (variant === 'pinned') {
+            this.pinnedStore.requestPinnedNextPage();
+          } else {
+            this.chatStore.requestNextPage();
+          }
         }
+      });
+    });
+
+    // The banner follows the pin above the visual top. Overscan rows sit
+    // outside the viewport and must not move it. A jump keeps the banner on
+    // the pin the click already selected.
+    effect(() => {
+      const variant = this.variant();
+      const jumping = this.jumping();
+      const items = this.virtualItems();
+      const rows = this.rows();
+      const offset = this.virtualizer.scrollOffset() ?? 0;
+      const viewport = this.virtualizer.scrollRect()?.height ?? 0;
+      if (variant !== 'chat' || jumping || viewport <= 0) {
+        return;
+      }
+      const { topId, bottomId } = visibleEdgeMessageIds(
+        items,
+        rows,
+        offset,
+        viewport,
+      );
+      if (!topId || !bottomId) {
+        return;
+      }
+      untracked(() => {
+        this.pinnedStore.setViewportEdges(topId, bottomId);
+        this.pinnedStore.syncPinnedBanner(topId);
       });
     });
 
@@ -345,7 +476,10 @@ export class ChatMessagesListComponent {
     });
 
     effect(() => {
-      if (this.readBlocked()) {
+      const variant = this.variant();
+      const pinnedViewOpen = this.pinnedStore.isViewOpen();
+      const blocked = this.readBlocked();
+      if (variant === 'pinned' || pinnedViewOpen || blocked) {
         return;
       }
       untracked(() => this.flushVisible());
@@ -358,7 +492,7 @@ export class ChatMessagesListComponent {
     } else {
       this.visibleIds.delete(message.id);
     }
-    if (visible && !this.readBlocked()) {
+    if (visible && !this.readBlocked() && !this.pinnedStore.isViewOpen()) {
       this.flushVisible();
     }
   }
@@ -423,6 +557,13 @@ export class ChatMessagesListComponent {
   }
 
   private applyInitialPosition(): void {
+    if (this.variant() === 'pinned') {
+      // The list already sits on the newest pin. Arm the same fallback as a
+      // chat jump so `jumping` clears when the virtualizer reports no scroll.
+      this.startJump();
+      this.scrollToLatest();
+      return;
+    }
     const position = this.chatStore.initialPosition();
     const rows = this.rows();
     this.startJump();
@@ -445,7 +586,9 @@ export class ChatMessagesListComponent {
   /** Returns false when the message is not in the loaded window. */
   private scrollToMessage(id: string, behavior: ScrollBehavior): boolean {
     const index = this.rows().findIndex(
-      (row) => row.kind === 'message' && row.message.id === id,
+      (row) =>
+        (row.kind === 'message' || row.kind === 'service') &&
+        row.message.id === id,
     );
     this.chatStore.setTargetScrollMessageId(null);
     if (index < 0) {

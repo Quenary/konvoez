@@ -14,13 +14,8 @@ import { MicrophoneService } from '@core/services/microphone.service';
 import { MediasoupSessionService } from '@core/services/mediasoup-session.service';
 import { VoiceSessionService } from '@core/services/voice-session.service';
 import { isDisplayMediaUserCancellation } from '@shared/functions/display-media-error.utils';
-import { notifyError } from '@shared/functions/notify-error.function';
-import {
-  TuiButton,
-  TuiGroup,
-  TuiHint,
-  TuiNotificationService,
-} from '@taiga-ui/core';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
+import { TuiButton, TuiGroup, TuiHint } from '@taiga-ui/core';
 import { TuiResponsiveDialogService } from '@taiga-ui/addon-mobile';
 import { TuiButtonLoading } from '@taiga-ui/kit';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -55,7 +50,7 @@ export class VoiceRoomControlsBarComponent {
   private readonly dialogService = inject(TuiResponsiveDialogService);
   private readonly injector = inject(Injector);
   private readonly translateService = inject(TranslateService);
-  private readonly tuiNotificationsService = inject(TuiNotificationService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
 
   protected readonly icons = icons;
   public readonly hangup = output<void>();
@@ -166,12 +161,7 @@ export class VoiceRoomControlsBarComponent {
       if (kind === 'screen' && isDisplayMediaUserCancellation(error)) {
         return;
       }
-      notifyError(
-        this.tuiNotificationsService,
-        this.translateService,
-        start.failedKey,
-        error,
-      );
+      this.errorNotificationService.show(start.failedKey, error);
     }
   }
 

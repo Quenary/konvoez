@@ -19,6 +19,7 @@ import { selectCurrentUser } from '@core/auth/auth.selectors';
 import {
   EAttachmentKind,
   EAttachmentStatus,
+  EMessageKind,
   EPermission,
   ERoomType,
   IAttachment,
@@ -122,6 +123,9 @@ describe('ChatEditorComponent', () => {
     replyTo: null,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    kind: EMessageKind.DEFAULT,
+    pinnedAt: null,
+    pinnedById: null,
   };
 
   const mockNotificationService = {

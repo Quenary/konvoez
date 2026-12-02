@@ -70,6 +70,7 @@ describe('ownerGuard', () => {
       user: createMockUser(true),
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 
@@ -83,6 +84,7 @@ describe('ownerGuard', () => {
       user: createMockUser(false),
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 

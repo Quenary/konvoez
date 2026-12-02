@@ -14,9 +14,7 @@ import {
   withEntities,
 } from '@ngrx/signals/entities';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { TranslateService } from '@ngx-translate/core';
-import { ApiErrorService } from '@core/services/api-error.service';
-import { TuiNotificationService } from '@taiga-ui/core';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import {
   catchError,
   concatMap,
@@ -56,19 +54,10 @@ export const RoomsStore = signalStore(
     (
       store,
       roomsApiService = inject(RoomsApiService),
-      translateService = inject(TranslateService),
-      tuiNotificationsService = inject(TuiNotificationService),
-      apiErrorService = inject(ApiErrorService),
+      errorNotificationService = inject(ErrorNotificationService),
     ) => {
       const showError = (error: unknown): void => {
-        tuiNotificationsService
-          .open(apiErrorService.translate(error, 'GENERAL.REQ_ERR'), {
-            appearance: 'negative',
-            autoClose: 5000,
-            closable: true,
-            label: translateService.instant('GENERAL.REQ_ERR'),
-          })
-          .subscribe();
+        errorNotificationService.showRequestError(error);
       };
 
       const upsertOne = (room: IRoom): void => {

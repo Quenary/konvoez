@@ -23,7 +23,7 @@ import {
 import { TuiButtonLoading, TuiCopy } from '@taiga-ui/kit';
 import { TuiForm } from '@taiga-ui/layout';
 import { InvitesApiService } from '@core/api/invites-api.service';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { PublicStore } from '@core/stores/public.store';
 import {
   createZodError,
@@ -62,7 +62,7 @@ export class InviteCreateDialogComponent {
   public readonly context =
     injectContext<TuiDialogContext<IInvite | null, void>>();
   private readonly invitesApiService = inject(InvitesApiService);
-  private readonly apiErrorService = inject(ApiErrorService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly publicStore = inject(PublicStore);
   private readonly tuiNotificationService = inject(TuiNotificationService);
   private readonly translateService = inject(TranslateService);
@@ -178,12 +178,7 @@ export class InviteCreateDialogComponent {
         },
         error: (err: unknown) => {
           this.loading.set(false);
-          this.tuiNotificationService
-            .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-              label: this.translateService.instant('GENERAL.REQ_ERR'),
-            })
-            .subscribe();
+          this.errorNotificationService.showRequestError(err);
         },
       });
   }

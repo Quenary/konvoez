@@ -27,7 +27,7 @@ import {
   VOICE_REJOIN_MAX_ATTEMPTS,
 } from '@konvoez/shared';
 import { Mutexed } from '@shared/decorators/mutex.decorator';
-import { notifyError } from '@shared/functions/notify-error.function';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { Mutex } from 'async-mutex';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject } from 'rxjs';
@@ -84,6 +84,7 @@ export class VoiceSessionService implements IAudioDeviceHandler {
   private readonly screenWakeLockService = inject(ScreenWakeLockService);
   private readonly translateService = inject(TranslateService);
   private readonly tuiNotificationsService = inject(TuiNotificationService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly voiceConnectionStore = inject(VoiceConnectionStore);
   private readonly router = inject(Router);
   private readonly voiceRouteActiveService = inject(VoiceRouteActiveService);
@@ -232,12 +233,7 @@ export class VoiceSessionService implements IAudioDeviceHandler {
   }
 
   public reportJoinFailure(error: unknown): void {
-    notifyError(
-      this.tuiNotificationsService,
-      this.translateService,
-      'VOICE.JOIN_FAILED',
-      error,
-    );
+    this.errorNotificationService.show('VOICE.JOIN_FAILED', error);
   }
 
   @Mutexed(voiceSessionMutex)
@@ -770,11 +766,7 @@ export class VoiceSessionService implements IAudioDeviceHandler {
       if (!session || getVoiceSessionKey(session) !== data.sessionKey) {
         return;
       }
-      notifyError(
-        this.tuiNotificationsService,
-        this.translateService,
-        'VOICE.ROOM_CLOSED',
-      );
+      this.errorNotificationService.show('VOICE.ROOM_CLOSED');
       this.roomClosedSubject.next({ roomId: data.roomId });
       void this.leaveSession();
     });

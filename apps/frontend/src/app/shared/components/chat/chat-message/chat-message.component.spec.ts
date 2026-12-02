@@ -3,6 +3,7 @@ import { ChatMessageComponent } from './chat-message.component';
 import { provideStore, Store } from '@ngrx/store';
 import { provideTranslateService } from '@ngx-translate/core';
 import { ChatStore, EMessageStatus, IMessageEntity } from '../chat.store';
+import { PinnedChatStore } from '../pinned-chat.store';
 import { UsersStore } from '@core/stores/users.store';
 import { TuiNotificationService } from '@taiga-ui/core';
 import { TuiResponsiveDialogService } from '@taiga-ui/addon-mobile';
@@ -11,13 +12,19 @@ import { of, Subscription, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { authReducer } from '@core/auth/auth.reducer';
 import { AuthActions } from '@core/auth/auth.actions';
-import { EPermission, IUserSafe, IUserFull } from '@konvoez/shared';
+import {
+  EMessageKind,
+  EPermission,
+  IUserSafe,
+  IUserFull,
+} from '@konvoez/shared';
 import { ChatApiService } from '@core/api/chat-api.service';
 import { ComposerFocusService } from '../composer-focus.service';
 import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
 import { OutgoingMessagesStore } from '@core/chat/outgoing/outgoing-messages.store';
 import { IOutgoingMessage } from '@core/chat/outgoing/outgoing.types';
 import { RolesStore } from '@core/stores/roles.store';
+import { SettingsStore } from '@core/stores/settings.store';
 import { UserDialogService } from '@shared/user-dialog/user-dialog.service';
 import { LayoutService } from '@core/services/layout.service';
 
@@ -49,6 +56,17 @@ describe('ChatMessageComponent', () => {
     cancelOutgoing: vi.fn(),
     removeOutgoingFile: vi.fn(),
     toggleReaction: vi.fn(),
+  };
+
+  const mockPinnedStore = {
+    pinMessage: vi.fn(),
+    unpinMessage: vi.fn(),
+    closePinnedView: vi.fn(),
+    total: signal(0),
+  };
+
+  const mockSettingsStore = {
+    maxPinnedMessages: signal(0),
   };
 
   const mockUsersStore = {
@@ -110,6 +128,9 @@ describe('ChatMessageComponent', () => {
     replyTo: null,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    kind: EMessageKind.DEFAULT,
+    pinnedAt: null,
+    pinnedById: null,
   };
 
   beforeEach(async () => {
@@ -152,6 +173,8 @@ describe('ChatMessageComponent', () => {
           },
         },
         { provide: ChatStore, useValue: mockChatStore },
+        { provide: PinnedChatStore, useValue: mockPinnedStore },
+        { provide: SettingsStore, useValue: mockSettingsStore },
         { provide: ComposerFocusService, useClass: ComposerFocusService },
         {
           provide: OutgoingMessagesStore,
@@ -1227,6 +1250,69 @@ describe('ChatMessageComponent', () => {
 
       expect(unsubscribeSpy).toHaveBeenCalledOnce();
       expect(component['menuDialogSub']).toBeNull();
+    });
+  });
+
+  describe('pinning', () => {
+    it('renders pinned icon in message meta when pinnedAt is set', () => {
+      fixture.componentRef.setInput('message', {
+        ...testMessage,
+        pinnedAt: new Date('2026-11-28T00:00:00.000Z'),
+        pinnedById: 1,
+      });
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '.message-pinned-icon',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('calls pinMessage and unpinMessage on the pin store', () => {
+      const close = vi.fn();
+      component['pinMessage'](close);
+      expect(close).toHaveBeenCalledOnce();
+      expect(mockPinnedStore.pinMessage).toHaveBeenCalledWith('msg-1');
+
+      component['unpinMessage']();
+      expect(mockPinnedStore.unpinMessage).toHaveBeenCalledWith('msg-1');
+    });
+
+    it('emits goToMessage when onGoToMessageClick is called in pinned view', () => {
+      const goSpy = vi.fn();
+      component.goToMessage.subscribe(goSpy);
+      fixture.componentRef.setInput('pinnedView', true);
+      fixture.detectChanges();
+
+      component['onGoToMessageClick']();
+      expect(goSpy).toHaveBeenCalledWith('msg-1');
+    });
+
+    it('closes pinned view when clicking reply quote and ignores reply/edit in pinnedView', () => {
+      const reply = {
+        id: 'orig-1',
+        senderId: 2,
+        senderUsername: 'bob',
+        content: '<p>Original</p>',
+        isDeleted: false,
+      };
+      fixture.componentRef.setInput('pinnedView', true);
+      fixture.componentRef.setInput('message', {
+        ...testMessage,
+        replyTo: reply,
+      });
+      fixture.detectChanges();
+
+      component['onReplyQuoteClick'](reply);
+      expect(mockPinnedStore.closePinnedView).toHaveBeenCalledOnce();
+      expect(mockChatStore.jumpToMessage).toHaveBeenCalledWith('orig-1');
+
+      const close = vi.fn();
+      component['replyMessage'](close);
+      component['editMessage'](close);
+      expect(mockChatStore.setReplyToMessageId).not.toHaveBeenCalled();
+      expect(mockChatStore.setEditableMessageId).not.toHaveBeenCalled();
     });
   });
 });

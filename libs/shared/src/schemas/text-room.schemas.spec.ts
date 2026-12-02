@@ -2,18 +2,26 @@ import { describe, expect, it } from 'vitest';
 import { ApiErrorCode } from '../errors';
 import { SCHEMA_ERROR } from './base.schemas';
 import {
+  messageListRequestSchema,
   messageListResponseSchema,
+  pinnedMessageListRequestSchema,
+  pinnedMessageListResponseSchema,
   messageSchema,
   messagesReadEventSchema,
+  pinMessageResponseSchema,
   readAllSchema,
   textRoomErrorSchema,
   textRoomJoinSchema,
   textRoomMessageDeletedSchema,
+  textRoomMessageUnpinnedSchema,
+  textRoomMessagesUnpinnedAllSchema,
   textRoomPeerSchema,
   textRoomReactionUpdatedSchema,
   textRoomUserTypingSchema,
+  unpinAllSchema,
   unreadCountsSchema,
 } from './text-room.schemas';
+import { EMessageKind } from '../enums';
 
 describe('TextRoom Schemas', () => {
   const dummyUser = {
@@ -121,6 +129,37 @@ describe('TextRoom Schemas', () => {
     it('defaults mentions to empty set when omitted', () => {
       const oldMessage = {
         id: '018f4a1e-5a72-7752-9053-4ecdcb8bfa66',
+        kind: EMessageKind.DEFAULT,
+        senderId: 1,
+        senderUsername: 'alice',
+        recipientId: null,
+        roomId: 42,
+        content: 'hello',
+        replyTo: null,
+        isRead: false,
+        attachments: [],
+        clientId: null,
+        reactions: [],
+        pinnedAt: null,
+        pinnedById: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: null,
+      };
+
+      const parsed = messageSchema.parse(oldMessage);
+      expect(parsed.kind).toBe(EMessageKind.DEFAULT);
+      expect(parsed.pinnedAt).toBeNull();
+      expect(parsed.pinnedById).toBeNull();
+      expect(parsed.mentions).toEqual({
+        userIds: [],
+        roleIds: [],
+        everyone: false,
+      });
+    });
+
+    it('requires kind, pinnedAt, and pinnedById', () => {
+      const message = {
+        id: '018f4a1e-5a72-7752-9053-4ecdcb8bfa66',
         senderId: 1,
         senderUsername: 'alice',
         recipientId: null,
@@ -134,13 +173,37 @@ describe('TextRoom Schemas', () => {
         createdAt: new Date().toISOString(),
         updatedAt: null,
       };
+      expect(messageSchema.safeParse(message).success).toBe(false);
+      expect(
+        messageSchema.safeParse({ ...message, kind: EMessageKind.DEFAULT })
+          .success,
+      ).toBe(false);
+    });
 
-      const parsed = messageSchema.parse(oldMessage);
-      expect(parsed.mentions).toEqual({
-        userIds: [],
-        roleIds: [],
-        everyone: false,
+    it('accepts explicit pinned fields and service kind', () => {
+      const pinnedAt = new Date('2026-11-28T01:00:00.000Z');
+      const parsed = messageSchema.parse({
+        id: '018f4a1e-5a72-7752-9053-4ecdcb8bfa66',
+        kind: EMessageKind.MESSAGE_PINNED,
+        senderId: 1,
+        senderUsername: 'alice',
+        recipientId: null,
+        roomId: 42,
+        content: '',
+        replyTo: null,
+        isRead: false,
+        attachments: [],
+        clientId: null,
+        reactions: [],
+        pinnedAt: pinnedAt.toISOString(),
+        pinnedById: 7,
+        createdAt: new Date().toISOString(),
+        updatedAt: null,
       });
+
+      expect(parsed.kind).toBe(EMessageKind.MESSAGE_PINNED);
+      expect(parsed.pinnedAt).toEqual(pinnedAt);
+      expect(parsed.pinnedById).toBe(7);
     });
 
     it('accepts explicit mentions in message', () => {
@@ -154,8 +217,11 @@ describe('TextRoom Schemas', () => {
         replyTo: null,
         isRead: false,
         attachments: [],
+        kind: EMessageKind.DEFAULT,
         clientId: null,
         reactions: [],
+        pinnedAt: null,
+        pinnedById: null,
         mentions: {
           userIds: [2, 3],
           roleIds: [5],
@@ -207,6 +273,12 @@ describe('TextRoom Schemas', () => {
       expect(parsed.firstUnreadMessageId).toBeNull();
       expect(parsed.hasMoreBefore).toBe(false);
       expect(parsed.hasMoreAfter).toBe(false);
+    });
+
+    it('accepts a page without a pin total', () => {
+      expect(messageListResponseSchema.safeParse({ items: [] }).success).toBe(
+        true,
+      );
     });
 
     it('accepts explicit unread anchor fields', () => {
@@ -291,6 +363,95 @@ describe('TextRoom Schemas', () => {
         '018f4a1e-5a72-7752-9053-4ecdcb8bfa66',
       ]);
       expect(parsed.maxMessageId).toBe('018f4a1e-5a72-7752-9053-4ecdcb8bfa66');
+    });
+  });
+
+  describe('pinned message schemas', () => {
+    it('accepts a pinned list request and a total on the response', () => {
+      const request = pinnedMessageListRequestSchema.parse({
+        beforeId: null,
+        afterId: null,
+        limit: 50,
+        recipientId: null,
+        roomId: 10,
+        oldest: true,
+        search: 'hello',
+      });
+      expect(request).not.toHaveProperty('pinned');
+      expect(request).not.toHaveProperty('withTotal');
+      expect(request.oldest).toBe(true);
+      expect(request.search).toBe('hello');
+
+      const response = pinnedMessageListResponseSchema.parse({
+        items: [],
+        total: 3,
+        index: 1,
+      });
+      expect(response.total).toBe(3);
+      expect(response.index).toBe(1);
+    });
+
+    it('drops pin-page fields from a chat list request', () => {
+      const parsed = messageListRequestSchema.parse({
+        beforeId: null,
+        afterId: null,
+        limit: 1,
+        recipientId: null,
+        roomId: 10,
+        pinned: true,
+        withTotal: true,
+        oldest: true,
+      });
+      expect(parsed).not.toHaveProperty('pinned');
+      expect(parsed).not.toHaveProperty('withTotal');
+      expect(parsed).not.toHaveProperty('oldest');
+    });
+
+    it('validates unpinAllSchema and pin events', () => {
+      expect(
+        unpinAllSchema.safeParse({ roomId: 10, recipientId: null }).success,
+      ).toBe(true);
+      expect(
+        unpinAllSchema.safeParse({ roomId: null, recipientId: null }).success,
+      ).toBe(false);
+
+      const message = {
+        id: '018f4a1e-5a72-7752-9053-4ecdcb8bfa66',
+        senderId: 1,
+        senderUsername: 'alice',
+        recipientId: null,
+        roomId: 42,
+        content: 'hello',
+        replyTo: null,
+        isRead: false,
+        attachments: [],
+        kind: EMessageKind.DEFAULT,
+        clientId: null,
+        reactions: [],
+        pinnedAt: null,
+        pinnedById: null,
+        createdAt: new Date().toISOString(),
+        updatedAt: null,
+      };
+      expect(
+        pinMessageResponseSchema.safeParse({ message, serviceMessage: null })
+          .success,
+      ).toBe(true);
+      expect(
+        textRoomMessageUnpinnedSchema.safeParse({
+          messageId: '018f4a1e-5a72-7752-9053-4ecdcb8bfa66',
+          roomId: 42,
+          recipientId: null,
+          senderId: 1,
+        }).success,
+      ).toBe(true);
+      expect(
+        textRoomMessagesUnpinnedAllSchema.safeParse({
+          roomId: 42,
+          recipientId: null,
+          actorId: 1,
+        }).success,
+      ).toBe(true);
     });
   });
 });

@@ -3,16 +3,29 @@ import { inject, Injectable } from '@angular/core';
 import {
   ITextRoomCreateMessage,
   ITextRoomEditMessage,
+  IPinnedMessageListRequest,
+  IPinnedMessageListResponse,
   ITextRoomListRequest,
   ITextRoomListResponse,
   ITextRoomMessage,
   ITextRoomReactionGroup,
   ITextRoomUnreadCounts,
   IUserSafe,
+  TPinMessageResponse,
   TTextRoomReadAll,
+  TUnpinAll,
 } from '@konvoez/shared';
 import { map, Observable } from 'rxjs';
 import { environment } from '@environments/environment';
+
+function normalizeMessageDates(item: ITextRoomMessage): ITextRoomMessage {
+  return {
+    ...item,
+    createdAt: new Date(item.createdAt),
+    updatedAt: item.updatedAt ? new Date(item.updatedAt) : null,
+    pinnedAt: item.pinnedAt ? new Date(item.pinnedAt) : null,
+  };
+}
 
 @Injectable({
   providedIn: 'root',
@@ -38,13 +51,57 @@ export class ChatApiService {
       .pipe(
         map((res) => ({
           ...res,
-          items: res.items.map((item) => ({
-            ...item,
-            createdAt: new Date(item.createdAt),
-            updatedAt: item.updatedAt ? new Date(item.updatedAt) : null,
-          })),
+          items: res.items.map(normalizeMessageDates),
         })),
       );
+  }
+
+  listPinned(
+    body: IPinnedMessageListRequest,
+  ): Observable<IPinnedMessageListResponse> {
+    return this.httpClient
+      .post<IPinnedMessageListResponse>(
+        `${environment.apiPath}/text-rooms/list-pinned`,
+        body,
+      )
+      .pipe(
+        map((res) => ({
+          ...res,
+          items: res.items.map(normalizeMessageDates),
+        })),
+      );
+  }
+
+  pin(messageId: string): Observable<TPinMessageResponse> {
+    return this.httpClient
+      .put<TPinMessageResponse>(
+        `${environment.apiPath}/text-rooms/${messageId}/pin`,
+        {},
+        { withCredentials: true },
+      )
+      .pipe(
+        map((res) => ({
+          message: normalizeMessageDates(res.message),
+          serviceMessage: res.serviceMessage
+            ? normalizeMessageDates(res.serviceMessage)
+            : null,
+        })),
+      );
+  }
+
+  unpin(messageId: string): Observable<void> {
+    return this.httpClient.delete<void>(
+      `${environment.apiPath}/text-rooms/${messageId}/pin`,
+      { withCredentials: true },
+    );
+  }
+
+  unpinAll(body: TUnpinAll): Observable<void> {
+    return this.httpClient.post<void>(
+      `${environment.apiPath}/text-rooms/unpin-all`,
+      body,
+      { withCredentials: true },
+    );
   }
 
   create(body: ITextRoomCreateMessage): Observable<ITextRoomMessage> {

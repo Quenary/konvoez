@@ -15,6 +15,8 @@ GENERAL:
   EDIT: Редактировать
   DELETE: Удалить
   REPLY: Ответить
+  PIN: Закрепить
+  UNPIN: Открепить
   SIGN_IN: Войти
   SIGN_UP: Создать аккаунт
   LOG_OUT: Выйти
@@ -35,6 +37,7 @@ GENERAL:
   DISABLE: Отключить
 CONNECTION:
   PROBLEMS: Проблемы с подключением
+  RECONNECTING: Пробуем подключиться…
 PROFILE:
   USERNAME: Имя пользователя
   PASSWORD: Пароль
@@ -266,6 +269,17 @@ ROOMS:
     ALLOWED_USERS: Разрешенные пользователи
     ALLOWED_NONE_HINT: Владелец и администраторы всегда имеют доступ. Выберите роли или пользователей, чтобы открыть доступ остальным.
   DETAILS: Подробнее
+  PINNED_MESSAGE: Закреплённое сообщение
+  PINNED_MESSAGES: Закреплённые сообщения
+  PINNED_LIST: Список закреплённых сообщений
+  PINNED_EMPTY: Нет закреплённых сообщений
+  UNPIN_ALL: Открепить все
+  UNPIN_ALL_CONFIRM: 'Открепить все закреплённые сообщения ({{count}})?'
+  PINNED_COUNT:
+    ONE: '{{count}} закреплённое сообщение'
+    FEW: '{{count}} закреплённых сообщения'
+    MANY: '{{count}} закреплённых сообщений'
+    OTHER: '{{count}} закреплённых сообщений'
   MEDIA:
     SECTION_TITLE: Файлы
     EMPTY: Нет файлов
@@ -296,6 +310,9 @@ CHAT:
   MENTION_EVERYONE_HINT: Уведомить всех в комнате
   MENTION_UNKNOWN: неизвестно
   UNREAD_MESSAGES: Непрочитанные сообщения
+  PINNED_MESSAGE_SERVICE: 'закрепил(а) «{{preview}}»'
+  PINNED_MESSAGE_SERVICE_ATTACHMENT: 'закрепил(а) вложение'
+  PINNED_MESSAGE_SERVICE_DELETED: 'закрепил(а) сообщение'
 SETTINGS:
   TITLE: Настройки
   PROFILE:
@@ -501,6 +518,7 @@ SETTINGS:
       MODERATE_MESSAGES: Модерирование сообщений
       MENTION_EVERYONE: Упоминать @everyone и роли
       MOVE_MEMBERS: Перемещение участников между голосовыми комнатами
+      PIN_MESSAGES: Закрепление сообщений
   ADMIN:
     TITLE: Администрирование
     SUBTITLE: Глобальные настройки сервера
@@ -527,6 +545,9 @@ SETTINGS:
     ATTACHMENTS_STRIP_IMAGE_METADATA_DESC: По умолчанию выключено, получатели скачивают исходный файл. Применяется только к новым загрузкам; уже сохранённые файлы не меняются.
     ATTACHMENTS_KEEP_DAYS: Срок хранения вложений (дни)
     ATTACHMENTS_KEEP_DAYS_DESC: Количество дней хранения файлов вложений. 0 — хранить бессрочно. При истечении срока файлы удаляются, а в сообщении отображается «Файл удален».
+    CHAT: Чат
+    MAX_PINNED_MESSAGES: Максимум закреплённых сообщений в чате
+    MAX_PINNED_MESSAGES_DESC: Сколько сообщений можно закрепить в одном чате. 0 — без ограничения.
     VOICE: Голос
     VOICE_MAX_BITRATE: Битрейт голоса (кбит/с)
     VOICE_MAX_BITRATE_DESC: 'Базовый (максимальный) битрейт микрофона, от 8 до 384, по умолчанию 64. Нагрузка на исходящий канал сервера — битрейт × число слушателей: при 64 кбит/с и 9 слушателях это около 0,6 Мбит/с на одного говорящего. Действует для новых подключений; открытые клиенты подхватят значение после перезагрузки приложения.'
@@ -565,6 +586,7 @@ VALIDATION:
   ATTACHMENTS_MAX_FILE_SIZE_RANGE: Лимит размера файла должен быть от 1 МиБ до 1 ГиБ
   ATTACHMENTS_MAX_FILES_RANGE: Количество файлов должно быть от 1 до 10
   ATTACHMENTS_KEEP_DAYS_RANGE: Срок хранения должен быть 0 или больше дней
+  MAX_PINNED_MESSAGES_RANGE: Лимит закреплённых сообщений должен быть 0 или больше
   SETUP_TOKEN_REQUIRED: Токен настройки обязателен для первой регистрации
   INVITE_CODE_REQUIRED: Код приглашения обязателен для регистрации
   INVALID_SCHEMA: Неверный формат схемы
@@ -675,6 +697,8 @@ ERRORS:
   MESSAGE_CLIENT_ID_CONFLICT: Сообщение уже существует
   REPLY_TARGET_NOT_FOUND: Сообщение для ответа не найдено
   REPLY_TARGET_FOREIGN: Нельзя ответить на сообщение из другой комнаты
+  PINNED_MESSAGES_LIMIT_REACHED: Достигнут лимит закреплённых сообщений в этом чате
+  MESSAGE_SERVICE_ACTION_FORBIDDEN: Это действие недоступно для сервисного сообщения
   ATTACHMENTS_DISABLED: Вложения отключены на сервере
   ATTACHMENTS_UNAVAILABLE: Некоторые вложения больше недоступны
   ATTACHMENTS_TOO_MANY: Слишком много вложений в одном сообщении

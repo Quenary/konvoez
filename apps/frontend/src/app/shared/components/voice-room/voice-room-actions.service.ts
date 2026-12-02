@@ -1,10 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { TranslateService } from '@ngx-translate/core';
-import { TuiNotificationService } from '@taiga-ui/core';
-import { VoiceSessionService } from '@core/services/voice-session.service';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
-import { notifyError } from '@shared/functions/notify-error.function';
+import { VoiceSessionService } from '@core/services/voice-session.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { VoiceRoomTilesService } from './voice-room-tiles.service';
 import { VoiceRoomViewService } from './voice-room-view.service';
 import { pickDefaultTheatreTile } from './voice-room-tiles';
@@ -16,8 +14,7 @@ export class VoiceRoomActionsService {
   private readonly voiceSessionService = inject(VoiceSessionService);
   private readonly voiceRoomViewService = inject(VoiceRoomViewService);
   private readonly voiceRoomTilesService = inject(VoiceRoomTilesService);
-  private readonly translateService = inject(TranslateService);
-  private readonly tuiNotificationsService = inject(TuiNotificationService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
 
   private readonly currentUser = this.store.selectSignal(selectCurrentUser);
 
@@ -25,12 +22,7 @@ export class VoiceRoomActionsService {
     try {
       await this.voiceSessionService.watchPeerScreen(userId);
     } catch (error) {
-      notifyError(
-        this.tuiNotificationsService,
-        this.translateService,
-        'CALL.WATCH_SCREEN_FAILED',
-        error,
-      );
+      this.errorNotificationService.show('CALL.WATCH_SCREEN_FAILED', error);
     }
   }
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { EAttachmentKind, EAttachmentStatus } from '@konvoez/shared';
+import {
+  EAttachmentKind,
+  EAttachmentStatus,
+  EMessageKind,
+} from '@konvoez/shared';
 import { EMessageStatus, IMessageEntity } from '../chat.store';
 import {
   buildChatRows,
@@ -7,6 +11,7 @@ import {
   estimateChatRowSize,
   isReadTrackable,
   messageRowKey,
+  SERVICE_ROW_SIZE,
   SKELETON_ROW_SIZE,
 } from './chat-rows';
 
@@ -27,6 +32,9 @@ function message(overrides: Partial<IMessageEntity> = {}): IMessageEntity {
     replyTo: null,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    kind: EMessageKind.DEFAULT,
+    pinnedAt: null,
+    pinnedById: null,
     ...overrides,
   };
 }
@@ -94,6 +102,29 @@ describe('buildChatRows', () => {
     expect(
       rows.flatMap((row) => (row.kind === 'message' ? [row.series] : [])),
     ).toEqual(['first', 'middle', 'last', 'single', 'first', 'last']);
+  });
+
+  it('emits service rows for MESSAGE_PINNED and breaks sender message series', () => {
+    const rows = buildChatRows({
+      messages: [
+        message({ id: 'a', senderId: 2 }),
+        message({
+          id: 'svc',
+          senderId: 2,
+          kind: EMessageKind.MESSAGE_PINNED,
+        }),
+        message({ id: 'b', senderId: 2 }),
+      ],
+      unreadDividerMessageId: null,
+      loadingOlder: false,
+      loadingNewer: false,
+    });
+
+    expect(rows.map((r) => r.kind)).toEqual(['message', 'service', 'message']);
+    expect(
+      rows.flatMap((row) => (row.kind === 'message' ? [row.series] : [])),
+    ).toEqual(['single', 'single']);
+    expect(estimateChatRowSize(rows[1], 600)).toBe(SERVICE_ROW_SIZE);
   });
 });
 
@@ -171,5 +202,8 @@ describe('isReadTrackable', () => {
     expect(isReadTrackable(message({ senderId: 1 }), 1)).toBe(false);
     expect(isReadTrackable(message({ isRead: true }), 1)).toBe(false);
     expect(isReadTrackable(message({ isPendingCreate: true }), 1)).toBe(false);
+    expect(
+      isReadTrackable(message({ kind: EMessageKind.MESSAGE_PINNED }), 1),
+    ).toBe(false);
   });
 });

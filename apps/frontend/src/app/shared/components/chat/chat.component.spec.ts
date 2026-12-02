@@ -1,11 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { provideStore } from '@ngrx/store';
 import { provideTranslateService, TranslatePipe } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { tuiAutoColor, TuiBadgeNotification } from '@taiga-ui/kit';
+import { authReducer } from '@core/auth/auth.reducer';
 import { LastSeenPipe } from '@shared/pipes/last-seen.pipe';
 import { ChatComponent } from './chat.component';
 import { ChatStore } from './chat.store';
+import { PinnedChatStore } from './pinned-chat.store';
 import type { ChatTarget } from './chat-target';
 
 describe('ChatComponent', () => {
@@ -14,27 +17,44 @@ describe('ChatComponent', () => {
   let leave: ReturnType<typeof vi.fn>;
   let jumpToMessage: ReturnType<typeof vi.fn>;
   let target: ReturnType<typeof signal<ChatTarget | null>>;
+  let searchQuery: ReturnType<typeof signal<string | null>>;
 
   beforeEach(async () => {
     join = vi.fn();
     leave = vi.fn();
     jumpToMessage = vi.fn();
     target = signal<ChatTarget | null>(null);
+    searchQuery = signal<string | null>(null);
 
     const chatStoreMock = {
       target,
       join,
       leave,
       jumpToMessage,
+      searchQuery: searchQuery.asReadonly(),
       isSearchOpen: signal(false).asReadonly(),
-      setSearchQuery: vi.fn(),
+      isViewOpen: signal(false).asReadonly(),
+      messages: signal([]).asReadonly(),
+      count: signal(0).asReadonly(),
+      total: signal(0).asReadonly(),
+      setPinnedSearchQuery: vi.fn(),
+      activeIndex: signal(-1).asReadonly(),
+      activeMessage: signal(null).asReadonly(),
+      setSearchQuery: vi.fn((q: string | null) => searchQuery.set(q)),
       setSearchOpen: vi.fn(),
       clearSearch: vi.fn(),
+      openPinnedView: vi.fn(),
+      closePinnedView: vi.fn(),
+      cycleAndJumpToActivePin: vi.fn(),
+      jumpToPinnedMessage: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
       imports: [ChatComponent],
-      providers: [provideTranslateService()],
+      providers: [
+        provideStore({ auth: authReducer }),
+        provideTranslateService(),
+      ],
     })
       .overrideComponent(ChatComponent, {
         set: {
@@ -51,7 +71,10 @@ describe('ChatComponent', () => {
             }
           `,
           imports: [TuiBadgeNotification, TranslatePipe, LastSeenPipe],
-          providers: [{ provide: ChatStore, useValue: chatStoreMock }],
+          providers: [
+            { provide: ChatStore, useValue: chatStoreMock },
+            { provide: PinnedChatStore, useValue: {} },
+          ],
         },
       })
       .compileComponents();
@@ -242,5 +265,23 @@ describe('ChatComponent', () => {
     expect(jumpToMessage).toHaveBeenCalledTimes(2);
     expect(jumpToMessage).toHaveBeenNthCalledWith(1, 'msg-again');
     expect(jumpToMessage).toHaveBeenNthCalledWith(2, 'msg-again');
+  });
+
+  it('clears searchControl when searchQuery resets to null externally', () => {
+    fixture = TestBed.createComponent(ChatComponent);
+    fixture.componentRef.setInput('roomId', 1);
+    fixture.componentRef.setInput('title', 'room');
+    fixture.detectChanges();
+
+    fixture.componentInstance['searchControl'].setValue('query', {
+      emitEvent: false,
+    });
+    searchQuery.set('query');
+    fixture.detectChanges();
+    expect(fixture.componentInstance['searchControl'].value).toBe('query');
+
+    searchQuery.set(null);
+    fixture.detectChanges();
+    expect(fixture.componentInstance['searchControl'].value).toBe('');
   });
 });

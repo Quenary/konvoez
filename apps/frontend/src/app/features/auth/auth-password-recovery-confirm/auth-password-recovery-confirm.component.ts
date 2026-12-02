@@ -28,7 +28,7 @@ import {
   createZodFieldValidator,
   createZodFormValidator,
 } from '@shared/functions/zod-validator.function';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { AuthApiService } from '@core/api/auth-api.service';
 import { finalize } from 'rxjs';
 import * as z from 'zod';
@@ -71,7 +71,7 @@ export class AuthPasswordRecoveryConfirmComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly notifications = inject(TuiNotificationService);
   private readonly translate = inject(TranslateService);
-  private readonly apiError = inject(ApiErrorService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
 
   protected readonly icons = icons;
   protected readonly loading = signal(false);
@@ -132,14 +132,7 @@ export class AuthPasswordRecoveryConfirmComponent {
           void this.router.navigate(['/auth']);
         },
         error: (err) => {
-          this.notifications
-            .open(this.apiError.translate(err, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-              autoClose: 5000,
-              closable: true,
-              label: this.translate.instant('GENERAL.REQ_ERR'),
-            })
-            .subscribe();
+          this.errorNotificationService.showRequestError(err);
         },
       });
   }

@@ -1,0 +1,50 @@
+:host {
+  display: block;
+  width: 100%;
+}
+
+.chat-service-message {
+  border-radius: var(--tui-radius-m);
+  transition: background-color 0.3s ease;
+
+  &.message-highlight {
+    animation: service-flash 1.5s ease-out;
+  }
+
+  &-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border: none;
+    border-radius: var(--tui-radius-s);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background: var(--tui-background-neutral-1);
+    }
+  }
+
+  &-actor {
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+}
+
+@keyframes service-flash {
+  0% {
+    background-color: color-mix(
+      in srgb,
+      var(--tui-background-accent-1) 25%,
+      transparent
+    );
+  }
+  100% {
+    background-color: transparent;
+  }
+}

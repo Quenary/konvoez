@@ -45,7 +45,7 @@ import { RoomsApiService } from '@core/api/rooms-api.service';
 import { RolesApiService } from '@core/api/roles-api.service';
 import { UsersStore } from '@core/stores/users.store';
 import { catchError, of, Subscription } from 'rxjs';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { AvatarSelectComponent } from '@shared/components/avatar-select/avatar-select.component';
 import { DayjsPipe } from '@shared/pipes/dayjs.pipe';
 import {
@@ -121,7 +121,7 @@ export class RoomDialogComponent {
   private readonly rolesApiService = inject(RolesApiService);
   private readonly usersStore = inject(UsersStore);
   private readonly tuiNotificationsService = inject(TuiNotificationService);
-  private readonly apiErrorService = inject(ApiErrorService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly typeOptions = [ERoomType.TEXT, ERoomType.VOICE];
@@ -239,14 +239,7 @@ export class RoomDialogComponent {
             },
             error: (err) => {
               this.avatarUploadSub = undefined;
-              this.tuiNotificationsService
-                .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-                  appearance: 'negative',
-                  autoClose: 5000,
-                  closable: true,
-                  label: this.translateService.instant('GENERAL.REQ_ERR'),
-                })
-                .subscribe();
+              this.errorNotificationService.showRequestError(err);
             },
           });
       });

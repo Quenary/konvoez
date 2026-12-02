@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canDeleteTextRoomMessage } from './text-room';
+import { canDeleteTextRoomMessage, canPinTextRoomMessage } from './text-room';
 import { EPermission } from './enums';
 
 describe('canDeleteTextRoomMessage', () => {
@@ -56,6 +56,56 @@ describe('canDeleteTextRoomMessage', () => {
         id: 99,
         isOwner: true,
         permissions: [EPermission.MODERATE_MESSAGES],
+      }),
+    ).toBe(false);
+  });
+});
+
+describe('canPinTextRoomMessage', () => {
+  const roomTarget = { recipientId: null, roomId: 1 };
+  const directTarget = { recipientId: 20, roomId: null };
+
+  it('denies unauthenticated users', () => {
+    expect(canPinTextRoomMessage(roomTarget, null)).toBe(false);
+    expect(canPinTextRoomMessage(directTarget, undefined)).toBe(false);
+  });
+
+  it('allows any participant to pin in direct chats', () => {
+    expect(
+      canPinTextRoomMessage(directTarget, {
+        id: 10,
+        isOwner: false,
+        permissions: [],
+      }),
+    ).toBe(true);
+  });
+
+  it('allows owner to pin in rooms without explicit permission', () => {
+    expect(
+      canPinTextRoomMessage(roomTarget, {
+        id: 1,
+        isOwner: true,
+        permissions: [],
+      }),
+    ).toBe(true);
+  });
+
+  it('allows user with PIN_MESSAGES permission to pin in rooms', () => {
+    expect(
+      canPinTextRoomMessage(roomTarget, {
+        id: 10,
+        isOwner: false,
+        permissions: [EPermission.PIN_MESSAGES],
+      }),
+    ).toBe(true);
+  });
+
+  it('denies user without PIN_MESSAGES permission from pinning in rooms', () => {
+    expect(
+      canPinTextRoomMessage(roomTarget, {
+        id: 10,
+        isOwner: false,
+        permissions: [EPermission.SEND_MESSAGES],
       }),
     ).toBe(false);
   });

@@ -74,6 +74,7 @@ describe('permissionGuard', () => {
       user: createMockUser({ permissions: [EPermission.MANAGE_ROLES] }),
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 
@@ -87,6 +88,7 @@ describe('permissionGuard', () => {
       user: createMockUser({ isOwner: true, permissions: [] }),
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 
@@ -100,6 +102,7 @@ describe('permissionGuard', () => {
       user: createMockUser({ permissions: [EPermission.SEND_MESSAGES] }),
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 

@@ -12,17 +12,11 @@ import { FormsModule } from '@angular/forms';
 import { IUserFull, IRole } from '@konvoez/shared';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { DayjsPipe } from '@shared/pipes/dayjs.pipe';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import type { IUserDeleteDialogResult } from '@shared/components/user-delete-dialog/user-delete-dialog.component';
-import {
-  TuiButton,
-  TuiCheckbox,
-  TuiHint,
-  TuiLabel,
-  TuiNotificationService,
-} from '@taiga-ui/core';
+import { TuiButton, TuiCheckbox, TuiHint, TuiLabel } from '@taiga-ui/core';
 import { TuiResponsiveDialogService } from '@taiga-ui/addon-mobile';
 import type { TuiDialogContext } from '@taiga-ui/core';
 import {
@@ -71,8 +65,7 @@ export class SettingsUserManagementDialogComponent {
   private readonly rolesApiService = inject(RolesApiService);
   private readonly dialogService = inject(TuiResponsiveDialogService);
   private readonly translateService = inject(TranslateService);
-  private readonly notificationService = inject(TuiNotificationService);
-  private readonly apiErrorService = inject(ApiErrorService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly injector = inject(Injector);
   private readonly store = inject(Store);
 
@@ -89,7 +82,7 @@ export class SettingsUserManagementDialogComponent {
     stream: () =>
       this.userManagementApiService.get(this.context.data.id).pipe(
         catchError((err) => {
-          this.notify(err);
+          this.errorNotificationService.showRequestError(err);
           return of(null);
         }),
       ),
@@ -105,7 +98,7 @@ export class SettingsUserManagementDialogComponent {
     stream: () =>
       this.rolesApiService.list().pipe(
         catchError((err) => {
-          this.notify(err);
+          this.errorNotificationService.showRequestError(err);
           return of([] as IRole[]);
         }),
       ),
@@ -179,7 +172,7 @@ export class SettingsUserManagementDialogComponent {
       },
       error: (err) => {
         this.saving.set(false);
-        this.notify(err);
+        this.errorNotificationService.showRequestError(err);
       },
     });
   }
@@ -208,7 +201,7 @@ export class SettingsUserManagementDialogComponent {
           },
           error: (err) => {
             this.resetting2fa.set(false);
-            this.notify(err);
+            this.errorNotificationService.showRequestError(err);
           },
         });
       });
@@ -256,7 +249,7 @@ export class SettingsUserManagementDialogComponent {
       },
       error: (err) => {
         this.deleting.set(false);
-        this.notify(err);
+        this.errorNotificationService.showRequestError(err);
       },
     });
   }
@@ -269,17 +262,8 @@ export class SettingsUserManagementDialogComponent {
       },
       error: (err) => {
         this.deleting.set(false);
-        this.notify(err);
+        this.errorNotificationService.showRequestError(err);
       },
     });
-  }
-
-  private notify(err: unknown): void {
-    this.notificationService
-      .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-        appearance: 'negative',
-        label: this.translateService.instant('GENERAL.REQ_ERR'),
-      })
-      .subscribe();
   }
 }

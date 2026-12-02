@@ -10,19 +10,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl } from '@angular/forms';
+import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
-import {
-  TuiButton,
-  TuiHint,
-  TuiIcon,
-  TuiInput,
-  TuiTextfield,
-  TuiTitle,
-} from '@taiga-ui/core';
+import { canPinTextRoomMessage } from '@konvoez/shared';
+import { selectCurrentUser } from '@core/auth/auth.selectors';
+import { TuiButton, TuiHint, TuiIcon, TuiTitle } from '@taiga-ui/core';
 import { TuiHeader } from '@taiga-ui/layout';
-import { TuiAutoFocus } from '@taiga-ui/cdk';
 import {
   tuiAutoColor,
   TuiAvatar,
@@ -34,7 +29,11 @@ import { FileDropDirective } from '@shared/directives/file-drop.directive';
 import { RoomAvatarComponent } from '@shared/components/room-avatar/room-avatar.component';
 import { ChatEditorComponent } from './chat-editor/chat-editor.component';
 import { ChatMessagesListComponent } from './chat-messages-list/chat-messages-list.component';
+import { ChatPinnedBannerComponent } from './chat-pinned-banner/chat-pinned-banner.component';
+import { ChatPinnedViewComponent } from './chat-pinned-view/chat-pinned-view.component';
+import { ChatSearchFieldComponent } from './chat-search-field/chat-search-field.component';
 import { ChatStore } from './chat.store';
+import { PinnedChatStore } from './pinned-chat.store';
 import {
   ChatTarget,
   chatTargetToApiIds,
@@ -55,39 +54,35 @@ import { icons } from '@constants';
     HeaderBackButtonComponent,
     ChatEditorComponent,
     ChatMessagesListComponent,
+    ChatPinnedBannerComponent,
+    ChatPinnedViewComponent,
+    ChatSearchFieldComponent,
     TuiTitle,
     TuiHeader,
     TuiButton,
     TuiHint,
     TuiIcon,
-    TuiTextfield,
-    TuiInput,
-    TuiAutoFocus,
     TuiAvatar,
     TuiBadgedContent,
     TuiBadgeNotification,
     TuiFade,
     RoomAvatarComponent,
-    ReactiveFormsModule,
     TranslatePipe,
     LastSeenPipe,
     FileDropDirective,
   ],
-  providers: [ChatStore, ComposerFocusService],
+  providers: [ChatStore, PinnedChatStore, ComposerFocusService],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatComponent {
   protected readonly chatStore = inject(ChatStore);
+  protected readonly pinnedStore = inject(PinnedChatStore);
+  private readonly store = inject(Store);
 
-  protected readonly icons = icons;
   public readonly roomId = input<number | null>(null);
   public readonly recipientId = input<number | null>(null);
-
-  protected readonly backRoute = computed(() =>
-    this.roomId() !== null ? '/text-room' : '/direct',
-  );
   public readonly title = input.required<string>();
   public readonly initialsSource = input<string | null>(null);
   public readonly avatarUrl = input<string | null>(null);
@@ -101,6 +96,11 @@ export class ChatComponent {
   public readonly headerClick = output<void>();
   /** Fired after a non-empty `initialMessageId` is joined or jumped to. */
   public readonly initialMessageApplied = output<void>();
+
+  protected readonly icons = icons;
+  protected readonly backRoute = computed(() =>
+    this.roomId() !== null ? '/text-room' : '/direct',
+  );
   /** Direct chats color the nickname (except saved messages). */
   protected readonly identityColor = computed(() => {
     const title = this.title();
@@ -111,11 +111,21 @@ export class ChatComponent {
   protected readonly draftKey = computed(() =>
     toChatKey(this.roomId(), this.recipientId()),
   );
+  protected readonly canPin = computed(() => {
+    const user = this.currentUser();
+    const roomId = this.roomId();
+    const recipientId = this.recipientId();
+    if (roomId === null && recipientId === null) {
+      return false;
+    }
+    return canPinTextRoomMessage({ roomId, recipientId }, user);
+  });
 
   protected readonly searchControl = new FormControl<string>('', {
     nonNullable: true,
   });
 
+  private readonly currentUser = this.store.selectSignal(selectCurrentUser);
   private readonly editor = viewChild(ChatEditorComponent);
   private lastHandledInitialMessageId: string | null = null;
 
@@ -163,6 +173,15 @@ export class ChatComponent {
       .subscribe((query) => {
         this.chatStore.setSearchQuery(query);
       });
+
+    effect(() => {
+      const query = this.chatStore.searchQuery();
+      untracked(() => {
+        if (query === null && this.searchControl.value) {
+          this.searchControl.setValue('', { emitEvent: false });
+        }
+      });
+    });
   }
 
   protected onFilesDropped(files: File[]): void {

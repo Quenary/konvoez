@@ -5,6 +5,7 @@ import { closeLocalNotifications } from '@core/services/push-notification.servic
 import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import {
+  EMessageKind,
   ETextRoomEvent,
   ITextRoomCreateMessage,
   ITextRoomEditMessage,
@@ -37,7 +38,7 @@ import {
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { TuiNotificationService } from '@taiga-ui/core';
 import {
   catchError,
@@ -51,6 +52,7 @@ import {
   switchMap,
   takeUntil,
   tap,
+  timer,
 } from 'rxjs';
 import { ChatApiService } from '@core/api/chat-api.service';
 import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
@@ -93,6 +95,11 @@ type ChatState = {
   missedLiveWhileBehind: boolean;
   loadingOlder: boolean;
   loadingNewer: boolean;
+  /**
+   * Bumped when the cooldown after a failed older or newer page ends, so the
+   * list can retry that edge if the viewport is still there.
+   */
+  edgeRetryToken: number;
   scrollToLatestToken: number;
   /**
    * Bumped when a jump replaces the loaded window with a slice around a
@@ -103,14 +110,17 @@ type ChatState = {
   reloadingWindow: boolean;
 };
 
-function toMessageEntity(
+export function toMessageEntity(
   message: ITextRoomMessage,
   status: EMessageStatus = EMessageStatus.SUCCESS,
 ): IMessageEntity {
   return {
     ...message,
+    kind: message.kind ?? EMessageKind.DEFAULT,
     createdAt: new Date(message.createdAt),
     updatedAt: message.updatedAt ? new Date(message.updatedAt) : null,
+    pinnedAt: message.pinnedAt ? new Date(message.pinnedAt) : null,
+    pinnedById: message.pinnedById ?? null,
     reactions: message.reactions ?? [],
     status,
   };
@@ -124,6 +134,7 @@ function toOutgoingMessageEntity(
   const failed = message.state.phase === 'failed';
   return {
     id: message.tempId,
+    kind: EMessageKind.DEFAULT,
     senderId: userId,
     senderUsername: username,
     roomId: message.data.roomId ?? null,
@@ -142,8 +153,13 @@ function toOutgoingMessageEntity(
     outgoing: message,
     reactions: [],
     mentions: { userIds: [], roleIds: [], everyone: false },
+    pinnedAt: null,
+    pinnedById: null,
   };
 }
+
+/** Pause before the list retries an older or newer page that failed. */
+export const EDGE_PAGE_RETRY_MS = 1000;
 
 /**
  * Open chat session state. Provide on ChatComponent — not root.
@@ -163,6 +179,7 @@ export const ChatStore = signalStore(
     missedLiveWhileBehind: false,
     loadingOlder: false,
     loadingNewer: false,
+    edgeRetryToken: 0,
     scrollToLatestToken: 0,
     windowVersion: 0,
     reloadingWindow: false,
@@ -254,7 +271,7 @@ export const ChatStore = signalStore(
       unreadCountsStore = inject(UnreadCountsStore),
       outgoingStore = inject(OutgoingMessagesStore),
       ngrxStore = inject(Store),
-      apiErrorService = inject(ApiErrorService),
+      errorNotificationService = inject(ErrorNotificationService),
     ) => {
       const currentUser = ngrxStore.selectSignal(selectCurrentUser);
       /**
@@ -264,14 +281,7 @@ export const ChatStore = signalStore(
       const chatSwitch$ = new Subject<void>();
 
       const showError = (error: unknown): void => {
-        tuiNotificationsService
-          .open(apiErrorService.translate(error, 'GENERAL.REQ_ERR'), {
-            appearance: 'negative',
-            autoClose: 5000,
-            closable: true,
-            label: translateService.instant('GENERAL.REQ_ERR'),
-          })
-          .subscribe();
+        errorNotificationService.showRequestError(error);
       };
 
       const requestList = rxMethod<ITextRoomListRequest>(
@@ -439,6 +449,21 @@ export const ChatStore = signalStore(
         ),
       );
 
+      /**
+       * Keeps the single-flight gate shut after a failed edge page. The list
+       * retries only when `edgeRetryToken` changes, and only if still in range.
+       */
+      const pauseFailedEdge = () =>
+        timer(EDGE_PAGE_RETRY_MS).pipe(
+          takeUntil(chatSwitch$),
+          tap(() =>
+            patchState(store, {
+              edgeRetryToken: store.edgeRetryToken() + 1,
+            }),
+          ),
+          switchMap(() => EMPTY),
+        );
+
       const loadOlderMethod = rxMethod<void>(
         pipe(
           exhaustMap(() => {
@@ -473,7 +498,8 @@ export const ChatStore = signalStore(
                 }),
                 catchError((error) => {
                   showError(error);
-                  return EMPTY;
+                  patchState(store, { loadingOlder: false });
+                  return pauseFailedEdge();
                 }),
                 finalize(() => patchState(store, { loadingOlder: false })),
               );
@@ -520,7 +546,8 @@ export const ChatStore = signalStore(
                 }),
                 catchError((error) => {
                   showError(error);
-                  return EMPTY;
+                  patchState(store, { loadingNewer: false });
+                  return pauseFailedEdge();
                 }),
                 finalize(() => patchState(store, { loadingNewer: false })),
               );
@@ -663,6 +690,7 @@ export const ChatStore = signalStore(
             missedLiveWhileBehind: false,
             loadingOlder: false,
             loadingNewer: false,
+            edgeRetryToken: 0,
             reloadingWindow: false,
           });
           socket.emit(ETextRoomEvent.JOIN, { roomId, recipientId });
@@ -692,6 +720,7 @@ export const ChatStore = signalStore(
             missedLiveWhileBehind: false,
             loadingOlder: false,
             loadingNewer: false,
+            edgeRetryToken: 0,
             reloadingWindow: false,
           });
         },
@@ -727,14 +756,13 @@ export const ChatStore = signalStore(
           }
           socket.emit(ETextRoomEvent.JOIN, chatTargetToApiIds(target));
           if (
-            store.searchQuery()?.trim() ||
-            !store.newestId() ||
-            store.hasMoreAfter()
+            !store.searchQuery()?.trim() &&
+            store.newestId() &&
+            !store.hasMoreAfter()
           ) {
-            return;
+            patchState(store, { hasMoreAfter: true });
+            loadNewerMethod();
           }
-          patchState(store, { hasMoreAfter: true });
-          loadNewerMethod();
         },
 
         readAllAndJumpToLatest(): void {
@@ -807,7 +835,53 @@ export const ChatStore = signalStore(
           patchState(store, { targetScrollMessageId: id });
         },
 
-        jumpToMessage: jumpToMessageMethod,
+        jumpToMessage(messageId: string): void {
+          if (store.isSearchActive()) {
+            patchState(store, removeAllEntities(), {
+              searchQuery: null,
+              isSearchOpen: false,
+            });
+          }
+          jumpToMessageMethod(messageId);
+        },
+
+        setMessagePin(
+          id: string,
+          pinnedAt: Date | null,
+          pinnedById: number | null,
+        ): void {
+          if (!store.entityMap()[id]) {
+            return;
+          }
+          patchState(
+            store,
+            updateEntity({
+              id,
+              changes: { pinnedAt, pinnedById },
+            }),
+          );
+        },
+
+        clearMessagePins(): void {
+          patchState(
+            store,
+            updateEntities({
+              predicate: (message) => message.pinnedAt !== null,
+              changes: { pinnedAt: null, pinnedById: null },
+            }),
+          );
+        },
+
+        upsertServerMessage(message: ITextRoomMessage): void {
+          if (store.searchQuery()?.trim()) {
+            return;
+          }
+          if (store.hasMoreAfter()) {
+            patchState(store, { missedLiveWhileBehind: true });
+            return;
+          }
+          patchState(store, setEntity(toMessageEntity(message)));
+        },
 
         createMessage({
           tempId,
@@ -1044,21 +1118,12 @@ export const ChatStore = signalStore(
       const outgoingStore = inject(OutgoingMessagesStore);
       const ngrxStore = inject(Store);
       const currentUser = ngrxStore.selectSignal(selectCurrentUser);
-      const apiErrorService = inject(ApiErrorService);
-      const tuiNotificationsService = inject(TuiNotificationService);
-      const translateService = inject(TranslateService);
+      const errorNotificationService = inject(ErrorNotificationService);
 
       fromEvent<TTextRoomError>(emitter, ETextRoomEvent.ERROR)
         .pipe(takeUntilDestroyed())
         .subscribe((err) => {
-          tuiNotificationsService
-            .open(apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-              autoClose: 5000,
-              closable: true,
-              label: translateService.instant('GENERAL.REQ_ERR'),
-            })
-            .subscribe();
+          errorNotificationService.showRequestError(err);
         });
 
       socketReconnected$(socket)
@@ -1107,17 +1172,17 @@ export const ChatStore = signalStore(
           if (!belongsToActiveChat(message)) {
             return;
           }
+          const updatedEntity = toMessageEntity(message);
           const existing = store.entityMap()[message.id];
-          if (!existing) {
-            return;
+          if (existing) {
+            patchState(
+              store,
+              setEntity({
+                ...updatedEntity,
+                isRead: existing.isRead,
+              }),
+            );
           }
-          patchState(
-            store,
-            setEntity({
-              ...toMessageEntity(message),
-              isRead: existing.isRead,
-            }),
-          );
         });
 
       fromEvent<TTextRoomReactionUpdated>(
@@ -1126,16 +1191,15 @@ export const ChatStore = signalStore(
       )
         .pipe(takeUntilDestroyed())
         .subscribe(({ messageId, reactions }) => {
-          if (!store.entityMap()[messageId]) {
-            return;
+          if (store.entityMap()[messageId]) {
+            patchState(
+              store,
+              updateEntity({
+                id: messageId,
+                changes: { reactions },
+              }),
+            );
           }
-          patchState(
-            store,
-            updateEntity({
-              id: messageId,
-              changes: { reactions },
-            }),
-          );
         });
 
       fromEvent<{ id: string }>(emitter, ETextRoomEvent.MESSAGE_DELETED)

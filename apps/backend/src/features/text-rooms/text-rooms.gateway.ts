@@ -276,6 +276,85 @@ export class TextRoomsGateway
     );
   }
 
+  @OnEvent(TextRoomsDomainEvents.MESSAGE_PINNED)
+  onMessagePinned(
+    body: TTextRoomsDomainPayloadMap[typeof TextRoomsDomainEvents.MESSAGE_PINNED],
+  ) {
+    const { message } = body;
+    if (message.roomId) {
+      this.logger.debug(
+        `Fan-out message pinned: messageId=${message.id}, roomId=${message.roomId}`,
+      );
+      return this.server
+        .to(message.roomId.toString())
+        .emit(ETextRoomEvent.MESSAGE_PINNED, body);
+    }
+    if (message.recipientId) {
+      this.logger.debug(
+        `Fan-out message pinned: messageId=${message.id}, recipientId=${message.recipientId}, senderId=${message.senderId}`,
+      );
+      return this.server
+        .to(message.recipientId.toString())
+        .to(message.senderId.toString())
+        .emit(ETextRoomEvent.MESSAGE_PINNED, body);
+    }
+    this.logger.warn(
+      `Dropped message pinned without target: messageId=${message.id}`,
+    );
+  }
+
+  @OnEvent(TextRoomsDomainEvents.MESSAGE_UNPINNED)
+  onMessageUnpinned(
+    body: TTextRoomsDomainPayloadMap[typeof TextRoomsDomainEvents.MESSAGE_UNPINNED],
+  ) {
+    if (body.roomId) {
+      this.logger.debug(
+        `Fan-out message unpinned: messageId=${body.messageId}, roomId=${body.roomId}`,
+      );
+      return this.server
+        .to(body.roomId.toString())
+        .emit(ETextRoomEvent.MESSAGE_UNPINNED, body);
+    }
+    if (body.recipientId && body.senderId) {
+      this.logger.debug(
+        `Fan-out message unpinned: messageId=${body.messageId}, recipientId=${body.recipientId}, senderId=${body.senderId}`,
+      );
+      return this.server
+        .to(body.recipientId.toString())
+        .to(body.senderId.toString())
+        .emit(ETextRoomEvent.MESSAGE_UNPINNED, body);
+    }
+    this.logger.warn(
+      `Dropped message unpinned without target: messageId=${body.messageId}`,
+    );
+  }
+
+  @OnEvent(TextRoomsDomainEvents.MESSAGES_UNPINNED_ALL)
+  onMessagesUnpinnedAll(
+    body: TTextRoomsDomainPayloadMap[typeof TextRoomsDomainEvents.MESSAGES_UNPINNED_ALL],
+  ) {
+    if (body.roomId) {
+      this.logger.debug(
+        `Fan-out messages unpinned all: roomId=${body.roomId}, actorId=${body.actorId}`,
+      );
+      return this.server
+        .to(body.roomId.toString())
+        .emit(ETextRoomEvent.MESSAGES_UNPINNED_ALL, body);
+    }
+    if (body.recipientId) {
+      this.logger.debug(
+        `Fan-out messages unpinned all: recipientId=${body.recipientId}, actorId=${body.actorId}`,
+      );
+      return this.server
+        .to(body.recipientId.toString())
+        .to(body.actorId.toString())
+        .emit(ETextRoomEvent.MESSAGES_UNPINNED_ALL, body);
+    }
+    this.logger.warn(
+      `Dropped messages unpinned all without target: actorId=${body.actorId}`,
+    );
+  }
+
   @OnEvent(TextRoomsDomainEvents.MESSAGES_READ)
   onMessagesRead(
     body: TTextRoomsDomainPayloadMap[typeof TextRoomsDomainEvents.MESSAGES_READ],

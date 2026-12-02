@@ -1,0 +1,54 @@
+@if (message(); as m) {
+  <div
+    class="chat-service-message"
+    [attr.id]="'message-' + m.id"
+    tuiDropdownContext
+    [tuiDropdown]="canDelete() ? serviceMenuTemplate : null">
+    <app-chat-system-item>
+      <button
+        type="button"
+        class="chat-service-message-button"
+        (click)="onTargetClick()">
+        <span
+          class="chat-service-message-actor"
+          [style.color]="actorName() | tuiAutoColor">
+          {{ actorName() }}
+        </span>
+        @if (m.replyTo; as reply) {
+          @if (reply.isDeleted) {
+            {{ 'CHAT.PINNED_MESSAGE_SERVICE_DELETED' | translate }}
+          } @else {
+            @let preview =
+              reply.content
+                | textContent
+                  : isRoomMessage()
+                  : usersById()
+                  : rolesStore.rolesById();
+            @if (preview) {
+              {{
+                'CHAT.PINNED_MESSAGE_SERVICE' | translate: { preview: preview }
+              }}
+            } @else {
+              {{ 'CHAT.PINNED_MESSAGE_SERVICE_ATTACHMENT' | translate }}
+            }
+          }
+        } @else {
+          {{ 'CHAT.PINNED_MESSAGE_SERVICE_DELETED' | translate }}
+        }
+      </button>
+    </app-chat-system-item>
+  </div>
+
+  <ng-template
+    #serviceMenuTemplate
+    let-close>
+    <tui-data-list>
+      <button
+        tuiOption
+        [iconEnd]="icons.delete"
+        (click)="deleteMessage(close)">
+        {{ 'GENERAL.DELETE' | translate }}
+      </button>
+    </tui-data-list>
+  </ng-template>
+}

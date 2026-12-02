@@ -19,9 +19,7 @@ import {
 } from '@ngrx/signals/entities';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { Store } from '@ngrx/store';
-import { TranslateService } from '@ngx-translate/core';
-import { ApiErrorService } from '@core/services/api-error.service';
-import { TuiNotificationService } from '@taiga-ui/core';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { catchError, EMPTY, fromEvent, pipe, switchMap, tap } from 'rxjs';
 import { ChatApiService } from '@core/api/chat-api.service';
 
@@ -41,19 +39,10 @@ export const DirectChatsStore = signalStore(
     (
       store,
       chatApiService = inject(ChatApiService),
-      translateService = inject(TranslateService),
-      tuiNotificationsService = inject(TuiNotificationService),
-      apiErrorService = inject(ApiErrorService),
+      errorNotificationService = inject(ErrorNotificationService),
     ) => {
       const showError = (error: unknown): void => {
-        tuiNotificationsService
-          .open(apiErrorService.translate(error, 'GENERAL.REQ_ERR'), {
-            appearance: 'negative',
-            autoClose: 5000,
-            closable: true,
-            label: translateService.instant('GENERAL.REQ_ERR'),
-          })
-          .subscribe();
+        errorNotificationService.showRequestError(error);
       };
 
       return {

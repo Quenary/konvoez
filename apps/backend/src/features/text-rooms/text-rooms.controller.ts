@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   Put,
   UseGuards,
@@ -19,13 +20,17 @@ import {
   MarkReadDto,
   MessageDto,
   CreateMessageDto,
-  MessageListResponseDto,
   MessageListRequestDto,
+  MessageListResponseDto,
   EditMessageDto,
+  PinMessageResponseDto,
+  PinnedMessageListRequestDto,
+  PinnedMessageListResponseDto,
   ReadAllDto,
   UnreadCountsResponseDto,
   ToggleReactionDto,
   ReactionGroupDto,
+  UnpinAllDto,
 } from './text-rooms.dto';
 
 @Controller('text-rooms')
@@ -57,6 +62,18 @@ export class TextRoomsController {
     return await this.textRoomsService.getUnreadCounts(author);
   }
 
+  @Post('unpin-all')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({
+    description: 'Unpin all messages in a text room or direct chat',
+  })
+  async unpinAll(
+    @Author() author: GetUserSafeDto,
+    @Body() body: UnpinAllDto,
+  ): Promise<void> {
+    await this.textRoomsService.unpinAll(author, body);
+  }
+
   @Post('list')
   @ApiOkResponse({
     type: MessageListResponseDto,
@@ -65,8 +82,20 @@ export class TextRoomsController {
   async list(
     @Author() author: GetUserSafeDto,
     @Body() body: MessageListRequestDto,
-  ) {
+  ): Promise<MessageListResponseDto> {
     return await this.textRoomsService.list(author, body);
+  }
+
+  @Post('list-pinned')
+  @ApiOkResponse({
+    type: PinnedMessageListResponseDto,
+    description: 'Get pinned messages list (chunked)',
+  })
+  async listPinned(
+    @Author() author: GetUserSafeDto,
+    @Body() body: PinnedMessageListRequestDto,
+  ): Promise<PinnedMessageListResponseDto> {
+    return await this.textRoomsService.listPinned(author, body);
   }
 
   @Post('read')
@@ -144,6 +173,28 @@ export class TextRoomsController {
     @Body() body: ToggleReactionDto,
   ): Promise<ReactionGroupDto[]> {
     return await this.textRoomsService.toggleReaction(author, id, body.emoji);
+  }
+
+  @Put(':id/pin')
+  @ApiOkResponse({
+    type: PinMessageResponseDto,
+    description: 'Pin message',
+  })
+  async pinMessage(
+    @Author() author: GetUserSafeDto,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<PinMessageResponseDto> {
+    return await this.textRoomsService.pinMessage(author, id);
+  }
+
+  @Delete(':id/pin')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Unpin message' })
+  async unpinMessage(
+    @Author() author: GetUserSafeDto,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    await this.textRoomsService.unpinMessage(author, id);
   }
 
   @Delete(':id')

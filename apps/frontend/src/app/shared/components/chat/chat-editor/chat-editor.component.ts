@@ -557,8 +557,8 @@ export class ChatEditorComponent {
 
     this.destroyRef.onDestroy(() => {
       this.detachComposerFocus?.();
-      const key = this.chatKey;
       const files = this.files();
+      const key = this.chatKey;
       if (key) {
         this.drafts.stash(key, files);
       } else {

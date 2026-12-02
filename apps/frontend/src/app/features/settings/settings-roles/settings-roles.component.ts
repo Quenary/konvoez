@@ -8,20 +8,14 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { IRole } from '@konvoez/shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { TuiTable } from '@taiga-ui/addon-table';
-import {
-  TuiButton,
-  TuiHint,
-  TuiIcon,
-  TuiNotificationService,
-  TuiTitle,
-} from '@taiga-ui/core';
+import { TuiButton, TuiHint, TuiIcon, TuiTitle } from '@taiga-ui/core';
 import { TuiBadge, TuiFade } from '@taiga-ui/kit';
 import { TuiHeader } from '@taiga-ui/layout';
 import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 import { TuiResponsiveDialogService } from '@taiga-ui/addon-mobile';
 import { catchError, finalize, of } from 'rxjs';
 import { RolesApiService } from '@core/api/roles-api.service';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { LayoutService } from '@core/services/layout.service';
 import { HeaderBackButtonComponent } from '@shared/components/header-back-button/header-back-button.component';
 import { RoutePageComponent } from '@shared/components/route-page/route-page.component';
@@ -50,8 +44,7 @@ export class SettingsRolesComponent {
   private readonly rolesApiService = inject(RolesApiService);
   private readonly responsiveDialogService = inject(TuiResponsiveDialogService);
   private readonly translateService = inject(TranslateService);
-  private readonly notificationService = inject(TuiNotificationService);
-  private readonly apiErrorService = inject(ApiErrorService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly injector = inject(Injector);
   private readonly layoutService = inject(LayoutService);
 
@@ -62,7 +55,7 @@ export class SettingsRolesComponent {
     stream: () =>
       this.rolesApiService.list().pipe(
         catchError((err) => {
-          this.notify(err);
+          this.errorNotificationService.showRequestError(err);
           return of([] as IRole[]);
         }),
       ),
@@ -106,15 +99,6 @@ export class SettingsRolesComponent {
         },
       )
       .pipe(finalize(() => this.rolesResource.reload()))
-      .subscribe();
-  }
-
-  private notify(err: unknown): void {
-    this.notificationService
-      .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-        appearance: 'negative',
-        label: this.translateService.instant('GENERAL.REQ_ERR'),
-      })
       .subscribe();
   }
 }

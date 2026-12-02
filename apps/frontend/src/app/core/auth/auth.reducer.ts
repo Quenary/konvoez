@@ -6,6 +6,7 @@ export interface IAuthState {
   init: boolean;
   loading: boolean;
   twoFactorPending: boolean;
+  unreachable: boolean;
   user: IUserFull | null;
 }
 
@@ -13,6 +14,7 @@ export const initialState: IAuthState = {
   init: false,
   loading: false,
   twoFactorPending: false,
+  unreachable: false,
   user: null,
 };
 
@@ -21,7 +23,14 @@ export const authReducer = createReducer(
   on(AuthActions.initEnd, (state, payload) => ({
     ...state,
     init: true,
+    unreachable: false,
     user: payload.user,
+  })),
+  on(AuthActions.serverUnreachable, (state) => ({
+    ...state,
+    init: true,
+    unreachable: true,
+    user: null,
   })),
   // Login
   on(AuthActions.requestLogin, (state) => ({
@@ -33,6 +42,7 @@ export const authReducer = createReducer(
     ...state,
     loading: false,
     twoFactorPending: false,
+    unreachable: false,
     user: payload.user,
   })),
   on(AuthActions.requestLoginError, (state) => ({
@@ -55,6 +65,7 @@ export const authReducer = createReducer(
     ...state,
     loading: false,
     twoFactorPending: false,
+    unreachable: false,
     user: payload.user,
   })),
   on(AuthActions.requestLoginTwoFactorError, (state, { error }) => ({
@@ -83,6 +94,7 @@ export const authReducer = createReducer(
       ...state,
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
       user: null,
     }),
   ),

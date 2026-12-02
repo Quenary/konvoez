@@ -10,7 +10,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import {
   CdkDrag,
   CdkDragDrop,
@@ -18,13 +18,7 @@ import {
   CdkDropList,
   CdkDropListGroup,
 } from '@angular/cdk/drag-drop';
-import {
-  TuiButton,
-  TuiDropdown,
-  TuiHint,
-  TuiIcon,
-  TuiNotificationService,
-} from '@taiga-ui/core';
+import { TuiButton, TuiDropdown, TuiHint, TuiIcon } from '@taiga-ui/core';
 import {
   TuiAutoColorPipe,
   TuiBadgedContent,
@@ -43,6 +37,7 @@ import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
 import { DirectCallService } from '@core/services/direct-call.service';
 import { VoiceSessionService } from '@core/services/voice-session.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { UsersStore } from '@core/stores/users.store';
 import { PulseIndicatorComponent } from '@shared/components/pulse-indicator/pulse-indicator.component';
 import { RoomAvatarComponent } from '@shared/components/room-avatar/room-avatar.component';
@@ -109,8 +104,7 @@ export class RoomAsideListComponent {
   private readonly store = inject(Store);
   private readonly voiceSessionService = inject(VoiceSessionService);
   private readonly userDialogService = inject(UserDialogService);
-  private readonly tuiNotificationService = inject(TuiNotificationService);
-  private readonly translateService = inject(TranslateService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly isTouch = inject(WA_IS_TOUCH);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -276,21 +270,7 @@ export class RoomAsideListComponent {
     try {
       await this.voiceSessionService.moveMember(peer.id, targetRoom.id);
     } catch (error: unknown) {
-      this.notifyError(error);
+      this.errorNotificationService.show('GENERAL.UNKNOWN_ERROR', error);
     }
-  }
-
-  private notifyError(error: unknown): void {
-    const message =
-      error instanceof Error
-        ? error.message
-        : this.translateService.instant('GENERAL.UNKNOWN_ERROR');
-    this.tuiNotificationService
-      .open(message, {
-        appearance: 'error',
-        autoClose: 5000,
-        closable: true,
-      })
-      .subscribe();
   }
 }

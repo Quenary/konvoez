@@ -71,6 +71,7 @@ describe('adminGuard', () => {
       user: createMockUser({ permissions: [EPermission.MANAGE_SETTINGS] }),
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 
@@ -84,6 +85,7 @@ describe('adminGuard', () => {
       user: createMockUser({ isOwner: true }),
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 
@@ -97,6 +99,7 @@ describe('adminGuard', () => {
       user: createMockUser({ permissions: [] }),
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 
@@ -110,6 +113,7 @@ describe('adminGuard', () => {
       user: null,
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 
@@ -131,6 +135,7 @@ describe('adminGuard', () => {
       user: createMockUser({ isOwner: true }),
       loading: false,
       twoFactorPending: false,
+      unreachable: false,
     });
     store.refreshState();
 

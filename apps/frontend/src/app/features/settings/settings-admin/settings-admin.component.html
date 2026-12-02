@@ -292,6 +292,23 @@
       </fieldset>
 
       <fieldset>
+        <legend tuiTitle>{{ 'SETTINGS.ADMIN.CHAT' | translate }}</legend>
+
+        <ng-container
+          *ngTemplateOutlet="
+            inputItem;
+            context: {
+              id: 'max-pinned-messages',
+              control: form.controls.maxPinnedMessages,
+              labelKey: 'SETTINGS.ADMIN.MAX_PINNED_MESSAGES',
+              descKey: 'SETTINGS.ADMIN.MAX_PINNED_MESSAGES_DESC',
+              number: true,
+              locked: locked().maxPinnedMessages,
+            }
+          " />
+      </fieldset>
+
+      <fieldset>
         <legend tuiTitle>{{ 'SETTINGS.ADMIN.VOICE' | translate }}</legend>
 
         <ng-container

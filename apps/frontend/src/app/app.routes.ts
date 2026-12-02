@@ -38,6 +38,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'reconnecting',
+    pathMatch: 'full',
+    loadComponent: () =>
+      import('./features/reconnecting/reconnecting.component').then(
+        (m) => m.ReconnectingComponent,
+      ),
+  },
+  {
     // Auth zone
     path: '',
     canActivate: [authGuard],

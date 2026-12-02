@@ -24,6 +24,24 @@ describe('authReducer', () => {
   it('has initial twoFactorPending as false', () => {
     const state = authReducer(undefined, { type: 'INIT' });
     expect(state.twoFactorPending).toBe(false);
+    expect(state.unreachable).toBe(false);
+  });
+
+  it('marks the session unreachable until initEnd', () => {
+    const unreachable = authReducer(
+      initialState,
+      AuthActions.serverUnreachable(),
+    );
+    expect(unreachable.init).toBe(true);
+    expect(unreachable.user).toBeNull();
+    expect(unreachable.unreachable).toBe(true);
+
+    const restored = authReducer(
+      unreachable,
+      AuthActions.initEnd({ user: dummyUser }),
+    );
+    expect(restored.unreachable).toBe(false);
+    expect(restored.user).toEqual(dummyUser);
   });
 
   it('sets twoFactorPending on requestLoginTwoFactorRequired', () => {
@@ -55,6 +73,28 @@ describe('authReducer', () => {
     );
     expect(state.twoFactorPending).toBe(false);
     expect(state.user).toEqual(dummyUser);
+  });
+
+  it('clears unreachable when a session starts or ends', () => {
+    const unreachable: IAuthState = {
+      ...initialState,
+      init: true,
+      unreachable: true,
+    };
+
+    const loggedIn = authReducer(
+      unreachable,
+      AuthActions.requestLoginSuccess({ user: dummyUser }),
+    );
+    expect(loggedIn.unreachable).toBe(false);
+    expect(loggedIn.user).toEqual(dummyUser);
+
+    const loggedOut = authReducer(
+      { ...loggedIn, unreachable: true },
+      AuthActions.sessionExpired(),
+    );
+    expect(loggedOut.user).toBeNull();
+    expect(loggedOut.unreachable).toBe(false);
   });
 
   it('keeps twoFactorPending on non-401 requestLoginTwoFactorError', () => {

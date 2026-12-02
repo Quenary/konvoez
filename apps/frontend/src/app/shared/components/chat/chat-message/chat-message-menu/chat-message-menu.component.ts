@@ -31,12 +31,18 @@ export class ChatMessageMenuComponent {
   public readonly canEdit = input<boolean>(false);
   public readonly canDelete = input<boolean>(false);
   public readonly canViewReaders = input<boolean>(false);
+  public readonly canPin = input<boolean>(false);
+  public readonly isPinned = input<boolean>(false);
+  public readonly showGoToMessage = input<boolean>(false);
   public readonly currentUserId = input<number | null>(null);
 
   public readonly react = output<string>();
   public readonly reply = output<void>();
   public readonly edit = output<void>();
   public readonly delete = output<void>();
+  public readonly pin = output<void>();
+  public readonly unpin = output<void>();
+  public readonly goToMessage = output<void>();
   public readonly cancelSending = output<void>();
   public readonly viewReaders = output<void>();
 
@@ -64,5 +70,17 @@ export class ChatMessageMenuComponent {
 
   protected onViewReaders(): void {
     this.viewReaders.emit();
+  }
+
+  protected onPin(): void {
+    this.pin.emit();
+  }
+
+  protected onUnpin(): void {
+    this.unpin.emit();
+  }
+
+  protected onGoToMessage(): void {
+    this.goToMessage.emit();
   }
 }

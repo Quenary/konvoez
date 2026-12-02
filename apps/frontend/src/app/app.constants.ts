@@ -97,6 +97,9 @@ export const icons = {
   play: '@tui.play',
   eye: '@tui.eye',
   'eye-off': '@tui.eye-off',
+  pin: '@tui.pin',
+  'pin-off': '@tui.pin-off',
+  'pinned-list': '@tui.layout-list',
   /* Avatars */
   droplet: '@tui.droplet',
   'cloud-upload': '@tui.cloud-upload',

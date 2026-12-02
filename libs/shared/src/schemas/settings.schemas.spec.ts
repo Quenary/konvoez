@@ -4,6 +4,9 @@ import {
   appUrlSettingValueSchema,
   attachmentsKeepDaysSettingSchema,
   attachmentsKeepDaysSettingValueSchema,
+  DEFAULT_MAX_PINNED_MESSAGES,
+  maxPinnedMessagesSettingSchema,
+  maxPinnedMessagesSettingValueSchema,
   DEFAULT_APP_URL,
   DEFAULT_ATTACHMENTS_KEEP_DAYS,
   DEFAULT_STREAM_MAX_BITRATE_KBPS,
@@ -240,6 +243,55 @@ describe('Settings Schemas', () => {
         settingItemUpdateSchema.safeParse({
           key: ESettingKey.ATTACHMENTS_KEEP_DAYS,
           value: 30,
+        }).success,
+      ).toBe(true);
+    });
+  });
+
+  describe('maxPinnedMessagesSettingValueSchema', () => {
+    it.each([0, 1, 100])('accepts valid pin limit %d', (val) => {
+      const result = maxPinnedMessagesSettingValueSchema.safeParse(val);
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data).toBe(val);
+      }
+    });
+
+    it.each([-1, 1.5, '10', null, undefined, NaN])(
+      'rejects invalid pin limit %s',
+      (val) => {
+        const result = maxPinnedMessagesSettingValueSchema.safeParse(val);
+        expect(result.success).toBe(false);
+      },
+    );
+
+    it('defaults to 0 (unlimited)', () => {
+      expect(DEFAULT_MAX_PINNED_MESSAGES).toBe(0);
+    });
+
+    it('parses the pin limit from setting unions', () => {
+      expect(
+        maxPinnedMessagesSettingSchema.safeParse({
+          key: ESettingKey.MAX_PINNED_MESSAGES,
+          value: 0,
+          envLocked: false,
+          createdAt: new Date().toISOString(),
+          updatedAt: null,
+        }).success,
+      ).toBe(true);
+      expect(
+        settingSchema.safeParse({
+          key: ESettingKey.MAX_PINNED_MESSAGES,
+          value: 25,
+          envLocked: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: null,
+        }).success,
+      ).toBe(true);
+      expect(
+        settingItemUpdateSchema.safeParse({
+          key: ESettingKey.MAX_PINNED_MESSAGES,
+          value: 25,
         }).success,
       ).toBe(true);
     });

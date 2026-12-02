@@ -15,6 +15,8 @@ GENERAL:
   EDIT: Edit
   DELETE: Delete
   REPLY: Reply
+  PIN: Pin
+  UNPIN: Unpin
   SIGN_IN: Sign in
   SIGN_UP: Create account
   LOG_OUT: Log out
@@ -35,6 +37,7 @@ GENERAL:
   DISABLE: Disable
 CONNECTION:
   PROBLEMS: Connection problems
+  RECONNECTING: Trying to connect…
 PROFILE:
   USERNAME: Username
   PASSWORD: Password
@@ -260,6 +263,15 @@ ROOMS:
     ALLOWED_USERS: Allowed users
     ALLOWED_NONE_HINT: Owner and admins always have access. Select roles or users to grant access to others.
   DETAILS: Details
+  PINNED_MESSAGE: Pinned message
+  PINNED_MESSAGES: Pinned messages
+  PINNED_LIST: Pinned messages list
+  PINNED_EMPTY: No pinned messages
+  UNPIN_ALL: Unpin all
+  UNPIN_ALL_CONFIRM: 'Are you sure you want to unpin all {{count}} messages?'
+  PINNED_COUNT:
+    ONE: '{{count}} pinned message'
+    OTHER: '{{count}} pinned messages'
   MEDIA:
     SECTION_TITLE: Files
     EMPTY: No files
@@ -282,6 +294,9 @@ CHAT:
   MENTION_EVERYONE_HINT: Notify everyone in this room
   MENTION_UNKNOWN: unknown
   UNREAD_MESSAGES: Unread messages
+  PINNED_MESSAGE_SERVICE: 'pinned «{{preview}}»'
+  PINNED_MESSAGE_SERVICE_ATTACHMENT: 'pinned an attachment'
+  PINNED_MESSAGE_SERVICE_DELETED: 'pinned a message'
 SETTINGS:
   TITLE: Settings
   PROFILE:
@@ -487,6 +502,7 @@ SETTINGS:
       MODERATE_MESSAGES: Moderate messages
       MENTION_EVERYONE: Mention @everyone and roles
       MOVE_MEMBERS: Move members between voice rooms
+      PIN_MESSAGES: Pin messages
   ADMIN:
     TITLE: Administration
     SUBTITLE: Global server settings
@@ -513,6 +529,9 @@ SETTINGS:
     ATTACHMENTS_STRIP_IMAGE_METADATA_DESC: Off by default, so recipients download the exact original. Applies only to new uploads; existing files are not changed.
     ATTACHMENTS_KEEP_DAYS: Attachment retention (days)
     ATTACHMENTS_KEEP_DAYS_DESC: Number of days to keep attachment files. 0 means keep indefinitely. When expired, files are deleted and "File deleted" is shown in messages.
+    CHAT: Chat
+    MAX_PINNED_MESSAGES: Maximum pinned messages per chat
+    MAX_PINNED_MESSAGES_DESC: How many messages can be pinned in one chat. 0 means no limit.
     VOICE: Voice
     VOICE_MAX_BITRATE: Voice bitrate (kbps)
     VOICE_MAX_BITRATE_DESC: 'Base (maximum) microphone bitrate, from 8 to 384, defaults to 64. Server outbound load is bitrate × listeners: at 64 kbps and 9 listeners, this is about 0.6 Mbps per speaker. Applies to new connections; open clients pick up the value upon reloading the app.'
@@ -551,6 +570,7 @@ VALIDATION:
   ATTACHMENTS_MAX_FILE_SIZE_RANGE: File size limit must be between 1 MiB and 1 GiB
   ATTACHMENTS_MAX_FILES_RANGE: File count must be between 1 and 10
   ATTACHMENTS_KEEP_DAYS_RANGE: Retention period must be 0 or more days
+  MAX_PINNED_MESSAGES_RANGE: Pinned message limit must be 0 or more
   SETUP_TOKEN_REQUIRED: Setup token is required for initial registration
   INVITE_CODE_REQUIRED: Invite code is required for registration
   INVALID_SCHEMA: Invalid schema format
@@ -661,6 +681,8 @@ ERRORS:
   MESSAGE_CLIENT_ID_CONFLICT: Message already exists
   REPLY_TARGET_NOT_FOUND: The message you are replying to was not found
   REPLY_TARGET_FOREIGN: Cannot reply to a message from another room
+  PINNED_MESSAGES_LIMIT_REACHED: Maximum number of pinned messages reached for this chat
+  MESSAGE_SERVICE_ACTION_FORBIDDEN: This action is not allowed on a service message
   ATTACHMENTS_DISABLED: Attachments are disabled on this server
   ATTACHMENTS_UNAVAILABLE: Some attachments are no longer available
   ATTACHMENTS_TOO_MANY: Too many attachments for a single message

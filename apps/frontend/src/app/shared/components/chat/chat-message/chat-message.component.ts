@@ -5,6 +5,7 @@ import {
   inject,
   input,
   OnDestroy,
+  output,
   signal,
   Sanitizer,
   SecurityContext,
@@ -30,10 +31,14 @@ import { TuiEditorSocket } from '@taiga-ui/editor';
 import { TuiAutoColorPipe } from '@taiga-ui/kit';
 import {
   canDeleteTextRoomMessage,
+  canPinTextRoomMessage,
+  EMessageKind,
   IMentionSet,
   ITextRoomMessageReply,
   IUserSafe,
 } from '@konvoez/shared';
+import { SettingsStore } from '@core/stores/settings.store';
+import { PinnedChatStore } from '../pinned-chat.store';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { RolesStore } from '@core/stores/roles.store';
 import { UsersStore } from '@core/stores/users.store';
@@ -114,6 +119,8 @@ export class ChatMessageComponent implements OnDestroy {
   private readonly composerFocus = inject(ComposerFocusService);
   private readonly store = inject(Store);
   private readonly chatStore = inject(ChatStore);
+  private readonly pinnedStore = inject(PinnedChatStore);
+  private readonly settingsStore = inject(SettingsStore);
   private readonly usersStore = inject(UsersStore);
   private readonly sanitizer = inject(Sanitizer);
   private readonly translateService = inject(TranslateService);
@@ -129,6 +136,8 @@ export class ChatMessageComponent implements OnDestroy {
   public readonly message = input.required<IMessageEntity>();
   /** Place in a run of consecutive messages from the same sender. */
   public readonly series = input<MessageSeriesPosition>('single');
+  public readonly pinnedView = input<boolean>(false);
+  public readonly goToMessage = output<string>();
   protected readonly icons = icons;
   /**
    * Taiga's default dropdown cap is 400px. An open emoji list plus the actions
@@ -253,13 +262,6 @@ export class ChatMessageComponent implements OnDestroy {
     return this.message().recipientId !== null;
   });
 
-  /** Nickname and avatar exist only on someone else's room message. */
-  private readonly showSenderChrome = computed(() => {
-    const isDirectChat = this.isDirectChat();
-    const isOwnMessage = this.isOwnMessage();
-    return !isDirectChat && !isOwnMessage;
-  });
-
   /** Nickname: a single message, or the first of a series. */
   protected readonly showNickname = computed(() => {
     const showSenderChrome = this.showSenderChrome();
@@ -322,23 +324,45 @@ export class ChatMessageComponent implements OnDestroy {
     const outgoing = this.outgoing();
     return !outgoing && canDeleteTextRoomMessage(message, currentUser);
   });
+  protected readonly isPinned = computed(() =>
+    Boolean(this.message().pinnedAt),
+  );
+  protected readonly canPin = computed(() => {
+    const currentUser = this.currentUser();
+    const message = this.message();
+    const outgoing = this.outgoing();
+    const limit = this.settingsStore.maxPinnedMessages();
+    const pinnedTotal = this.pinnedStore.total();
+    const atLimit = !message.pinnedAt && limit > 0 && pinnedTotal >= limit;
+    return (
+      !outgoing &&
+      !atLimit &&
+      (message.kind ?? EMessageKind.DEFAULT) === EMessageKind.DEFAULT &&
+      canPinTextRoomMessage(message, currentUser)
+    );
+  });
 
   protected readonly readers = signal<IUserSafe[]>([]);
   protected readonly readersLoading = signal(false);
-
-  private readonly currentUser = this.store.selectSignal(selectCurrentUser);
   protected readonly unknownLabel = toSignal(
     this.translateService.stream('CHAT.MENTION_UNKNOWN'),
     { initialValue: 'unknown' },
   );
+  protected readonly currentUserId = computed(
+    () => this.currentUser()?.id ?? null,
+  );
+
+  private readonly currentUser = this.store.selectSignal(selectCurrentUser);
+  /** Nickname and avatar exist only on someone else's room message. */
+  private readonly showSenderChrome = computed(() => {
+    const isDirectChat = this.isDirectChat();
+    const isOwnMessage = this.isOwnMessage();
+    return !isDirectChat && !isOwnMessage;
+  });
   private readonly emptyProgress: Record<string, number> = {};
   private menuDialogSub: Subscription | null = null;
   private menuModal: HTMLElement | null = null;
   private stopWatchingModal: (() => void) | null = null;
-
-  protected readonly currentUserId = computed(
-    () => this.currentUser()?.id ?? null,
-  );
 
   public ngOnDestroy(): void {
     this.menuDialogSub?.unsubscribe();
@@ -368,7 +392,12 @@ export class ChatMessageComponent implements OnDestroy {
       return;
     }
 
-    if (event.detail !== 2 || this.outgoing() || isTouchClick(event)) {
+    if (
+      event.detail !== 2 ||
+      this.outgoing() ||
+      this.pinnedView() ||
+      isTouchClick(event)
+    ) {
       return;
     }
     if (target.closest(REPLY_GESTURE_IGNORE_SELECTOR)) {
@@ -391,12 +420,18 @@ export class ChatMessageComponent implements OnDestroy {
 
   protected replyMessage(close?: unknown): void {
     this.closeDropdown(close);
+    if (this.pinnedView()) {
+      return;
+    }
     this.chatStore.setReplyToMessageId(this.message().id);
     this.focusComposerAfterMenu();
   }
 
   protected editMessage(close?: unknown): void {
     this.closeDropdown(close);
+    if (this.pinnedView()) {
+      return;
+    }
     this.chatStore.setEditableMessageId(this.message().id);
     this.focusComposerAfterMenu();
   }
@@ -405,6 +440,24 @@ export class ChatMessageComponent implements OnDestroy {
     this.closeDropdown(close);
     this.dismissMenuDialog();
     this.chatStore.deleteMessage(this.message().id);
+  }
+
+  protected pinMessage(close?: unknown): void {
+    this.closeDropdown(close);
+    this.dismissMenuDialog();
+    this.pinnedStore.pinMessage(this.message().id);
+  }
+
+  protected unpinMessage(close?: unknown): void {
+    this.closeDropdown(close);
+    this.dismissMenuDialog();
+    this.pinnedStore.unpinMessage(this.message().id);
+  }
+
+  protected onGoToMessageClick(close?: unknown): void {
+    this.closeDropdown(close);
+    this.dismissMenuDialog();
+    this.goToMessage.emit(this.message().id);
   }
 
   protected resendMessage(): void {
@@ -449,6 +502,9 @@ export class ChatMessageComponent implements OnDestroy {
         })
         .subscribe();
       return;
+    }
+    if (this.pinnedView()) {
+      this.pinnedStore.closePinnedView();
     }
     this.chatStore.jumpToMessage(reply.id);
   }

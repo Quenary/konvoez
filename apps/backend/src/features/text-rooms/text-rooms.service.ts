@@ -15,6 +15,7 @@ import {
   MessageReadEntity,
   MessageReactionEntity,
   MessageSearchTokenEntity,
+  PinnedMessageEntity,
 } from './text-rooms.entity';
 import {
   EditMessageDto,
@@ -22,13 +23,18 @@ import {
   MessageDto,
   MessageListRequestDto,
   MessageListResponseDto,
+  PinMessageResponseDto,
+  PinnedMessageListRequestDto,
+  PinnedMessageListResponseDto,
   ReadAllDto,
   CreateMessageDto,
+  UnpinAllDto,
 } from './text-rooms.dto';
 import { extractTrigrams } from '@shared/utils/trigrams.util';
 import { UsersService } from '../users/users.service';
 import { RoomsFacade } from '../rooms/rooms.facade';
 import { parse } from 'uuid';
+import * as z from 'zod';
 import { SecretBoxService } from '@shared/services/secret-box.service';
 import { SearchTokenService } from '@shared/services/search-token.service';
 import { CHAT_MESSAGE_PURPOSE } from '@shared/master-key/master-key.registry';
@@ -45,6 +51,8 @@ import {
 import {
   ApiErrorCode,
   canDeleteTextRoomMessage,
+  canPinTextRoomMessage,
+  EMessageKind,
   EPermission,
   ESettingKey,
   IAttachment,
@@ -62,12 +70,12 @@ import { AttachmentsService } from '../attachments/attachments.service';
 import { SettingsService } from '../settings/settings.service';
 import { MentionsService } from './mentions.service';
 
+type PinChatFilter =
+  | { readonly userLow: number; readonly userHigh: number }
+  | { readonly room: number };
+
 @Injectable()
 export class TextRoomsService {
-  private get em(): EntityManager {
-    return this.messageRepository.getEntityManager();
-  }
-
   constructor(
     @InjectRepository(MessageEntity)
     private readonly messageRepository: EntityRepository<MessageEntity>,
@@ -77,6 +85,8 @@ export class TextRoomsService {
     private readonly messageReactionRepository: EntityRepository<MessageReactionEntity>,
     @InjectRepository(MessageMentionEntity)
     private readonly messageMentionRepository: EntityRepository<MessageMentionEntity>,
+    @InjectRepository(PinnedMessageEntity)
+    private readonly pinnedMessageRepository: EntityRepository<PinnedMessageEntity>,
     private readonly usersService: UsersService,
     private readonly roomsFacade: RoomsFacade,
     private readonly secretBoxService: SecretBoxService,
@@ -86,230 +96,6 @@ export class TextRoomsService {
     private readonly settingsService: SettingsService,
     private readonly mentionsService: MentionsService,
   ) {}
-
-  private entityToDto(
-    data: MessageEntity,
-    isRead: boolean,
-    attachments: readonly IAttachment[] = [],
-    reactions: readonly ITextRoomReactionGroup[] = [],
-  ): ITextRoomMessage {
-    const content = this.decryptContent(data.content);
-    let replyTo: ITextRoomMessageReply | null = null;
-    if (data.replyTo) {
-      const replyContent = this.decryptContent(data.replyTo.content);
-      replyTo = {
-        id: uuidStringify(data.replyTo.id),
-        senderId: data.replyTo.sender.id,
-        senderUsername: data.replyTo.sender.username,
-        content: replyContent,
-        isDeleted: false,
-      };
-    } else if (data.replyToId) {
-      replyTo = {
-        id: uuidStringify(data.replyToId),
-        senderId: null,
-        senderUsername: null,
-        content: null,
-        isDeleted: true,
-      };
-    }
-
-    return {
-      id: uuidStringify(data.id),
-      senderId: data.sender.id,
-      senderUsername: data.sender.username,
-      recipientId: data.recipient?.id ?? null,
-      roomId: data.room?.id ?? null,
-      createdAt: data.createdAt,
-      updatedAt: data.updatedAt,
-      content,
-      replyTo,
-      isRead,
-      attachments: [...attachments],
-      clientId: data.clientId ? uuidStringify(data.clientId) : null,
-      reactions: [...reactions],
-      mentions: data.mentions ?? {
-        userIds: [],
-        roleIds: [],
-        everyone: false,
-      },
-    };
-  }
-
-  private async loadAttachments(
-    messages: readonly MessageEntity[],
-  ): Promise<Map<string, IAttachment[]>> {
-    return this.attachmentsService.findAttachedByMessageIds(
-      messages.map((message) => message.id),
-    );
-  }
-
-  private async loadReactions(
-    messages: readonly MessageEntity[],
-  ): Promise<Map<string, ITextRoomReactionGroup[]>> {
-    if (messages.length === 0) {
-      return new Map();
-    }
-    const messageIds = messages.map((message) => message.id);
-    const rows = await this.messageReactionRepository.find({
-      message: { $in: messageIds },
-    });
-
-    const map = new Map<string, Map<string, number[]>>();
-    for (const row of rows) {
-      const msgId = uuidStringify(row.message.id);
-      let emojiMap = map.get(msgId);
-      if (!emojiMap) {
-        emojiMap = new Map();
-        map.set(msgId, emojiMap);
-      }
-      let userIds = emojiMap.get(row.emoji);
-      if (!userIds) {
-        userIds = [];
-        emojiMap.set(row.emoji, userIds);
-      }
-      userIds.push(row.user.id);
-    }
-
-    const result = new Map<string, ITextRoomReactionGroup[]>();
-    for (const [msgId, emojiMap] of map.entries()) {
-      const groups: ITextRoomReactionGroup[] = [];
-      for (const [emoji, userIds] of emojiMap.entries()) {
-        groups.push({
-          emoji,
-          count: userIds.length,
-          userIds,
-        });
-      }
-      result.set(msgId, groups);
-    }
-    return result;
-  }
-
-  private isEmptyContent(content: string): boolean {
-    return htmlToPlainText(content).length === 0;
-  }
-
-  private messagePreview(
-    content: string,
-    attachments: readonly IAttachment[],
-  ): string {
-    const plain = htmlToPlainText(content);
-    if (plain.length > 0) {
-      return plain;
-    }
-    return `📎 ${attachments.map((item) => item.name).join(', ')}`;
-  }
-
-  private mentionMessagePreview(
-    content: string,
-    attachments: readonly IAttachment[],
-    usersById: Record<number, { username: string }>,
-    rolesById: Record<number, { name: string }>,
-  ): string {
-    const mentionText = htmlToMentionText(content);
-    const rendered = this.mentionsService
-      .renderPlainPreview(mentionText, usersById, rolesById)
-      .trim();
-    if (rendered.length > 0) {
-      return rendered;
-    }
-    return `📎 ${attachments.map((item) => item.name).join(', ')}`;
-  }
-
-  private sameMessageTarget(
-    message: MessageEntity,
-    dto: CreateMessageDto,
-  ): boolean {
-    return (
-      (message.room?.id ?? null) === (dto.roomId ?? null) &&
-      (message.recipient?.id ?? null) === (dto.recipientId ?? null)
-    );
-  }
-
-  private async existingMessageDto(
-    user: GetUserSafeDto,
-    message: MessageEntity,
-  ): Promise<ITextRoomMessage> {
-    const [attachments, reactions, isReadMap] = await Promise.all([
-      this.loadAttachments([message]),
-      this.loadReactions([message]),
-      this.buildIsReadMap([message], user.id),
-    ]);
-    const id = uuidStringify(message.id);
-    return this.entityToDto(
-      message,
-      isReadMap.get(id) ?? false,
-      attachments.get(id) ?? [],
-      reactions.get(id) ?? [],
-    );
-  }
-
-  /**
-   * Batch-load read status for a list of messages for a given user.
-   * For own messages: isRead = true if at least one other user has a read record.
-   * For others' messages: isRead = true if the current user has a read record.
-   */
-  private async buildIsReadMap(
-    messages: MessageEntity[],
-    currentUserId: number,
-  ): Promise<Map<string, boolean>> {
-    const map = new Map<string, boolean>();
-    if (messages.length === 0) return map;
-
-    const rawIds = messages.map((m) => m.id);
-
-    const reads = await this.messageReadRepository.find(
-      { message: { $in: rawIds } },
-      { fields: ['message', 'reader'] },
-    );
-
-    // Group readers by message id (hex string key)
-    const readersByMsg = new Map<string, Set<number>>();
-    for (const r of reads) {
-      const key = uuidStringify(r.message.id);
-      const readers = readersByMsg.get(key) ?? new Set<number>();
-      readers.add(r.reader.id);
-      readersByMsg.set(key, readers);
-    }
-
-    for (const msg of messages) {
-      const key = uuidStringify(msg.id);
-      const readers = readersByMsg.get(key) ?? new Set<number>();
-      const isSelfMessage =
-        msg.recipient != null && msg.sender.id === msg.recipient.id;
-      if (isSelfMessage) {
-        map.set(key, true);
-      } else if (msg.sender.id === currentUserId) {
-        // isRead = at least one OTHER user has read it
-        const othersRead = [...readers].some((id) => id !== currentUserId);
-        map.set(key, othersRead);
-      } else {
-        // isRead = current user has read it
-        map.set(key, readers.has(currentUserId));
-      }
-    }
-
-    return map;
-  }
-
-  private get messageQueryBuilder(): SqlEntityRepository<MessageEntity> {
-    return this
-      .messageRepository as unknown as SqlEntityRepository<MessageEntity>;
-  }
-
-  private createUnreadMessageIdsSubquery(userId: number) {
-    // toRaw() is required: MessageEntity.id is Uint8Array, and FilterQuery
-    // processWhere would otherwise convert the QueryBuilder via Uint8ArrayType.
-    return (
-      this
-        .messageReadRepository as unknown as SqlEntityRepository<MessageReadEntity>
-    )
-      .createQueryBuilder('mr')
-      .select('mr.message')
-      .where({ reader: userId })
-      .toRaw();
-  }
 
   async getUnreadCounts(user: GetUserSafeDto): Promise<ITextRoomUnreadCounts> {
     const userId = user.id;
@@ -322,6 +108,7 @@ export class TextRoomsService {
           id: { $nin: this.createUnreadMessageIdsSubquery(userId) },
           sender: { $ne: userId },
           room: { $ne: null },
+          kind: EMessageKind.DEFAULT,
         })
         .groupBy('m.room')
         .execute<Array<{ roomId: number; count: number }>>('all'),
@@ -333,6 +120,7 @@ export class TextRoomsService {
           recipient: userId,
           sender: { $ne: userId },
           room: null,
+          kind: EMessageKind.DEFAULT,
         })
         .groupBy('m.sender')
         .execute<Array<{ senderId: number; count: number }>>('all'),
@@ -410,91 +198,6 @@ export class TextRoomsService {
     }
 
     return users.map((u) => this.usersService.toSafeDto(u));
-  }
-
-  private async findFirstUnreadId(
-    user: GetUserSafeDto,
-    baseWhere: FilterQuery<MessageEntity>,
-  ): Promise<Uint8Array | null> {
-    const unread = await this.messageRepository.findOne(
-      {
-        ...baseWhere,
-        sender: { $ne: user.id },
-        id: { $nin: this.createUnreadMessageIdsSubquery(user.id) },
-      } as FilterQuery<MessageEntity>,
-      {
-        orderBy: { createdAt: 'ASC' },
-        fields: ['id'],
-      },
-    );
-    return unread?.id ?? null;
-  }
-
-  private async toListItems(
-    messages: MessageEntity[],
-    userId: number,
-  ): Promise<MessageDto[]> {
-    const [isReadMap, attachments, reactions] = await Promise.all([
-      this.buildIsReadMap(messages, userId),
-      this.loadAttachments(messages),
-      this.loadReactions(messages),
-    ]);
-    return messages.map((m) => {
-      const id = uuidStringify(m.id);
-      return this.entityToDto(
-        m,
-        isReadMap.get(id) ?? false,
-        attachments.get(id) ?? [],
-        reactions.get(id) ?? [],
-      );
-    });
-  }
-
-  private async buildChatWhere(
-    user: GetUserSafeDto,
-    target: { roomId?: number | null; recipientId?: number | null },
-  ): Promise<
-    FilterQuery<MessageEntity> & { $and?: FilterQuery<MessageEntity>[] }
-  > {
-    const { roomId, recipientId } = target;
-    const baseWhere: FilterQuery<MessageEntity> & {
-      $and?: FilterQuery<MessageEntity>[];
-    } = {};
-
-    if (recipientId) {
-      if (recipientId === user.id) {
-        baseWhere.sender = user.id;
-        baseWhere.recipient = user.id;
-      } else {
-        baseWhere.$or = [
-          { sender: user.id, recipient: recipientId },
-          { sender: recipientId, recipient: user.id },
-        ];
-      }
-    } else if (roomId) {
-      await this.roomsFacade.assertCanAccessRoom(user, roomId);
-      baseWhere.room = roomId;
-    } else {
-      throw new Error('Either recipientId or chatRoomId must be provided');
-    }
-
-    return baseWhere;
-  }
-
-  /**
-   * Ids of messages that contain every trigram hash.
-   * A `searchTokens` condition per trigram is a separate to-many join, and
-   * those joins multiply token rows before the hash predicate is applied.
-   */
-  private messagesMatchingEveryToken(hashes: readonly string[]) {
-    const em = this.em as unknown as SqlEntityManager;
-    return em
-      .createQueryBuilder(MessageSearchTokenEntity, 't')
-      .select('t.message')
-      .where({ tokenHash: { $in: [...hashes] } })
-      .groupBy('t.message')
-      .having('count(distinct t.token_hash) = ?', [hashes.length])
-      .toRaw();
   }
 
   async list(
@@ -651,7 +354,7 @@ export class TextRoomsService {
       };
     }
 
-    // Anchor mode (no cursors, no search, !dto.latest)
+    // Anchor mode (no cursors, no search, !dto.latest).
     if (!search && !latest) {
       const anchor = await this.findFirstUnreadId(user, baseWhere);
       if (anchor) {
@@ -825,6 +528,12 @@ export class TextRoomsService {
           'Reply target message not found',
         );
       }
+      if ((replyTarget.kind ?? EMessageKind.DEFAULT) !== EMessageKind.DEFAULT) {
+        throw AppException.badRequest(
+          ApiErrorCode.MESSAGE_SERVICE_ACTION_FORBIDDEN,
+          'Cannot reply to a service message',
+        );
+      }
       if (dto.roomId && replyTarget.room?.id !== dto.roomId) {
         throw AppException.forbidden(
           ApiErrorCode.REPLY_TARGET_FOREIGN,
@@ -854,6 +563,7 @@ export class TextRoomsService {
       message = await this.em.transactional(async (tx) => {
         const created = tx.getRepository(MessageEntity).create(
           {
+            kind: EMessageKind.DEFAULT,
             sender: tx.getReference(UserEntity, user.id),
             recipient,
             room: room ? tx.getReference(RoomEntity, room.id) : null,
@@ -1036,6 +746,8 @@ export class TextRoomsService {
       );
     }
 
+    this.assertDefaultMessageKind(message);
+
     if (message.sender.id !== user.id) {
       throw AppException.forbidden(
         ApiErrorCode.MESSAGE_NOT_OWNER,
@@ -1103,10 +815,11 @@ export class TextRoomsService {
       );
     }
 
-    const [isReadMap, updatedAttachments, reactions] = await Promise.all([
+    const [isReadMap, updatedAttachments, reactions, pins] = await Promise.all([
       this.buildIsReadMap([message], user.id),
       this.loadAttachments([message]),
       this.loadReactions([message]),
+      this.loadPins([message]),
     ]);
     const id = uuidStringify(message.id);
     const messageDto = this.entityToDto(
@@ -1114,6 +827,7 @@ export class TextRoomsService {
       isReadMap.get(id) ?? false,
       updatedAttachments.get(id) ?? currentAttachments,
       reactions.get(id) ?? [],
+      pins.get(id) ?? null,
     );
     emitTextRoomsDomainEvent(
       this.eventEmitter,
@@ -1268,8 +982,29 @@ export class TextRoomsService {
       ),
     );
 
+    const removedPin = await this.pinnedMessageRepository.findOne({
+      message: message.id,
+    });
+    if (removedPin) {
+      await this.em.nativeDelete(PinnedMessageEntity, {
+        message: message.id,
+      });
+    }
     this.em.remove(message);
     await this.em.flush();
+
+    if (removedPin) {
+      emitTextRoomsDomainEvent(
+        this.eventEmitter,
+        TextRoomsDomainEvents.MESSAGE_UNPINNED,
+        {
+          messageId,
+          roomId: message.room?.id ?? null,
+          recipientId: message.recipient?.id ?? null,
+          senderId,
+        },
+      );
+    }
 
     emitTextRoomsDomainEvent(
       this.eventEmitter,
@@ -1281,30 +1016,6 @@ export class TextRoomsService {
         reactionSenderIds,
       },
     );
-  }
-
-  private encryptContent(plain: string): string {
-    return this.secretBoxService.encrypt(plain, CHAT_MESSAGE_PURPOSE);
-  }
-
-  private decryptContent(content: string): string {
-    return this.secretBoxService.decrypt(content, CHAT_MESSAGE_PURPOSE);
-  }
-
-  private indexSearchTokens(
-    em: EntityManager,
-    message: MessageEntity,
-    content: string,
-  ): void {
-    const trigrams = extractTrigrams(content);
-    trigrams.forEach((t) => {
-      const tokenHash = this.searchTokenService.hash(t);
-      const tokenEntity = em.create(MessageSearchTokenEntity, {
-        tokenHash,
-        message,
-      });
-      message.searchTokens.add(tokenEntity);
-    });
   }
 
   async markRead(user: GetUserSafeDto, dto: MarkReadDto): Promise<void> {
@@ -1327,6 +1038,7 @@ export class TextRoomsService {
 
     const othersMessages = messages.filter(
       (msg) =>
+        (msg.kind ?? EMessageKind.DEFAULT) === EMessageKind.DEFAULT &&
         msg.sender.id !== user.id &&
         (msg.room
           ? this.roomsFacade.canAccessRoom(user, msg.room)
@@ -1465,10 +1177,16 @@ export class TextRoomsService {
     }
 
     const baseWhere = await this.buildChatWhere(user, dto);
-    const newestMsg = await this.messageRepository.findOne(baseWhere, {
-      orderBy: { createdAt: 'DESC' },
-      fields: ['id'],
-    });
+    const newestMsg = await this.messageRepository.findOne(
+      {
+        ...baseWhere,
+        kind: EMessageKind.DEFAULT,
+      } as FilterQuery<MessageEntity>,
+      {
+        orderBy: { createdAt: 'DESC' },
+        fields: ['id'],
+      },
+    );
 
     const maxId = newestMsg?.id;
     if (!maxId) {
@@ -1479,12 +1197,12 @@ export class TextRoomsService {
     if (dto.roomId) {
       const result = await this.em.getConnection().execute<{
         affectedRows?: number;
-      }>(this.messageReadsInsertSql('m.room_id = ? and m.sender_id != ? and m.id <= ?'), [user.id, dto.roomId, user.id, Buffer.from(maxId)], 'run');
+      }>(this.messageReadsInsertSql('m.room_id = ? and m.sender_id != ? and m.kind = ? and m.id <= ?'), [user.id, dto.roomId, user.id, EMessageKind.DEFAULT, Buffer.from(maxId)], 'run');
       affectedRows = result.affectedRows ?? 0;
     } else if (dto.recipientId) {
       const result = await this.em.getConnection().execute<{
         affectedRows?: number;
-      }>(this.messageReadsInsertSql('m.sender_id = ? and m.recipient_id = ? and m.id <= ?'), [user.id, dto.recipientId, user.id, Buffer.from(maxId)], 'run');
+      }>(this.messageReadsInsertSql('m.sender_id = ? and m.recipient_id = ? and m.kind = ? and m.id <= ?'), [user.id, dto.recipientId, user.id, EMessageKind.DEFAULT, Buffer.from(maxId)], 'run');
       affectedRows = result.affectedRows ?? 0;
     }
 
@@ -1514,20 +1232,6 @@ export class TextRoomsService {
     return counts;
   }
 
-  /**
-   * SQLite and PostgreSQL ignore an existing `(message_id, reader_id)` pair
-   * with `ON CONFLICT`. MySQL uses `INSERT IGNORE` for the same unique key.
-   */
-  private messageReadsInsertSql(where: string): string {
-    const platformName = this.em.getPlatform().constructor.name;
-    const mysql = platformName.includes('MySql');
-    const verb = mysql ? 'insert ignore into' : 'insert into';
-    const conflict = mysql
-      ? ''
-      : ' on conflict (message_id, reader_id) do nothing';
-    return `${verb} message_reads (message_id, reader_id, read_at) select m.id, ?, CURRENT_TIMESTAMP from messages m where ${where}${conflict}`;
-  }
-
   async getReaders(
     user: GetUserSafeDto,
     messageId: string,
@@ -1551,6 +1255,8 @@ export class TextRoomsService {
         'Message not found',
       );
     }
+
+    this.assertDefaultMessageKind(message);
 
     // Access check: user must be sender, recipient, or have access to the room
     const isParticipant = message.room
@@ -1596,6 +1302,8 @@ export class TextRoomsService {
         'Message not found',
       );
     }
+
+    this.assertDefaultMessageKind(message);
 
     const isParticipant = message.room
       ? this.roomsFacade.canAccessRoom(user, message.room)
@@ -1707,5 +1415,983 @@ export class TextRoomsService {
     }
 
     return updatedReactions;
+  }
+
+  async pinMessage(
+    user: GetUserSafeDto,
+    messageId: string,
+  ): Promise<PinMessageResponseDto> {
+    const populate = [
+      'sender',
+      'recipient',
+      'room',
+      'room.allowedRoles',
+      'room.allowedUsers',
+      'replyTo',
+      'replyTo.sender',
+    ] as const;
+    const rawId = parse(messageId);
+    const message = await this.messageRepository.findOne(
+      { id: rawId },
+      { populate },
+    );
+
+    if (!message) {
+      throw AppException.notFound(
+        ApiErrorCode.MESSAGE_NOT_FOUND,
+        'Message not found',
+      );
+    }
+
+    this.assertMessageParticipant(user, message);
+    this.assertDefaultMessageKind(message);
+
+    const target = {
+      roomId: message.room?.id ?? null,
+      recipientId: message.recipient?.id ?? null,
+    };
+    if (!canPinTextRoomMessage(target, user)) {
+      throw AppException.forbidden(
+        ApiErrorCode.FORBIDDEN,
+        'Permission denied to pin messages',
+      );
+    }
+
+    const existingPin = await this.pinnedMessageRepository.findOne({
+      message: message.id,
+    });
+    if (existingPin) {
+      return {
+        message: await this.existingMessageDto(user, message),
+        serviceMessage: null,
+      };
+    }
+
+    const participants = this.pinParticipantIds(message);
+    const pinLimit = await this.settingsService.getValue(
+      ESettingKey.MAX_PINNED_MESSAGES,
+    );
+
+    const serviceRecipient = message.room
+      ? null
+      : message.sender.id === user.id
+        ? message.recipient
+        : message.sender;
+
+    let createdPin: PinnedMessageEntity;
+    let serviceMessage: MessageEntity;
+    try {
+      const result = await this.em.transactional(async (tx) => {
+        if (pinLimit > 0) {
+          await this.lockPinChat(tx, participants);
+          const chatFilter =
+            participants.roomId != null
+              ? { room: participants.roomId }
+              : {
+                  userLow: participants.userLowId,
+                  userHigh: participants.userHighId,
+                };
+          const pinnedCount = await tx
+            .getRepository(PinnedMessageEntity)
+            .count(chatFilter);
+          if (pinnedCount >= pinLimit) {
+            throw AppException.badRequest(
+              ApiErrorCode.PINNED_MESSAGES_LIMIT_REACHED,
+              'Pinned messages limit reached',
+            );
+          }
+        }
+        const pin = tx.getRepository(PinnedMessageEntity).create(
+          {
+            message: tx.getReference(MessageEntity, message.id),
+            pinnedBy: tx.getReference(UserEntity, user.id),
+            pinnedAt: new Date(),
+            room:
+              participants.roomId != null
+                ? tx.getReference(RoomEntity, participants.roomId)
+                : null,
+            userLow:
+              participants.userLowId != null
+                ? tx.getReference(UserEntity, participants.userLowId)
+                : null,
+            userHigh:
+              participants.userHighId != null
+                ? tx.getReference(UserEntity, participants.userHighId)
+                : null,
+          },
+          { persist: true },
+        );
+        const service = tx.getRepository(MessageEntity).create(
+          {
+            kind: EMessageKind.MESSAGE_PINNED,
+            sender: tx.getReference(UserEntity, user.id),
+            recipient: serviceRecipient
+              ? tx.getReference(UserEntity, serviceRecipient.id)
+              : null,
+            room: message.room
+              ? tx.getReference(RoomEntity, message.room.id)
+              : null,
+            replyToId: message.id,
+            clientId: null,
+            content: this.encryptContent(''),
+            mentions: {
+              userIds: [],
+              roleIds: [],
+              everyone: false,
+            },
+          },
+          { persist: true },
+        );
+        await tx.flush();
+        await tx.populate(service, ['sender', 'recipient', 'room']);
+        return { pin, service };
+      });
+      createdPin = result.pin;
+      serviceMessage = result.service;
+    } catch (error) {
+      if (error instanceof UniqueConstraintViolationException) {
+        this.em.clear();
+        const reloaded = await this.messageRepository.findOneOrFail(
+          { id: rawId },
+          { populate },
+        );
+        return {
+          message: await this.existingMessageDto(user, reloaded),
+          serviceMessage: null,
+        };
+      }
+      throw error;
+    }
+
+    serviceMessage.replyTo = message;
+
+    const [isReadMap, attachments, reactions] = await Promise.all([
+      this.buildIsReadMap([message], user.id),
+      this.loadAttachments([message]),
+      this.loadReactions([message]),
+    ]);
+    const id = uuidStringify(message.id);
+    const pinnedDto = this.entityToDto(
+      message,
+      isReadMap.get(id) ?? false,
+      attachments.get(id) ?? [],
+      reactions.get(id) ?? [],
+      { pinnedAt: createdPin.pinnedAt, pinnedById: user.id },
+    );
+    const serviceDto = this.entityToDto(serviceMessage, true);
+
+    const payload = {
+      message: pinnedDto,
+      serviceMessage: serviceDto,
+    };
+    emitTextRoomsDomainEvent(
+      this.eventEmitter,
+      TextRoomsDomainEvents.MESSAGE_PINNED,
+      payload,
+    );
+
+    return payload;
+  }
+
+  async unpinMessage(user: GetUserSafeDto, messageId: string): Promise<void> {
+    const rawId = parse(messageId);
+    const message = await this.messageRepository.findOne(
+      { id: rawId },
+      {
+        populate: [
+          'sender',
+          'recipient',
+          'room',
+          'room.allowedRoles',
+          'room.allowedUsers',
+        ],
+      },
+    );
+
+    if (!message) {
+      throw AppException.notFound(
+        ApiErrorCode.MESSAGE_NOT_FOUND,
+        'Message not found',
+      );
+    }
+
+    this.assertMessageParticipant(user, message);
+
+    const target = {
+      roomId: message.room?.id ?? null,
+      recipientId: message.recipient?.id ?? null,
+    };
+    if (!canPinTextRoomMessage(target, user)) {
+      throw AppException.forbidden(
+        ApiErrorCode.FORBIDDEN,
+        'Permission denied to unpin messages',
+      );
+    }
+
+    const deleted = await this.em.nativeDelete(PinnedMessageEntity, {
+      message: message.id,
+    });
+    if (deleted > 0) {
+      emitTextRoomsDomainEvent(
+        this.eventEmitter,
+        TextRoomsDomainEvents.MESSAGE_UNPINNED,
+        {
+          messageId: uuidStringify(message.id),
+          roomId: message.room?.id ?? null,
+          recipientId: message.recipient?.id ?? null,
+          senderId: message.sender.id,
+        },
+      );
+    }
+  }
+
+  async unpinAll(user: GetUserSafeDto, dto: UnpinAllDto): Promise<void> {
+    await this.buildChatWhere(user, dto);
+    const target = {
+      roomId: dto.roomId ?? null,
+      recipientId: dto.recipientId ?? null,
+    };
+    if (!canPinTextRoomMessage(target, user)) {
+      throw AppException.forbidden(
+        ApiErrorCode.FORBIDDEN,
+        'Permission denied to unpin messages',
+      );
+    }
+
+    const deleted = await this.em.nativeDelete(
+      PinnedMessageEntity,
+      this.pinChatFilter(user.id, dto.roomId, dto.recipientId),
+    );
+    if (deleted === 0) {
+      return;
+    }
+
+    emitTextRoomsDomainEvent(
+      this.eventEmitter,
+      TextRoomsDomainEvents.MESSAGES_UNPINNED_ALL,
+      {
+        roomId: dto.roomId ?? null,
+        recipientId: dto.recipientId ?? null,
+        actorId: user.id,
+      },
+    );
+  }
+
+  private get em(): EntityManager {
+    return this.messageRepository.getEntityManager();
+  }
+
+  private entityToDto(
+    data: MessageEntity,
+    isRead: boolean,
+    attachments: readonly IAttachment[] = [],
+    reactions: readonly ITextRoomReactionGroup[] = [],
+    pin: { pinnedAt: Date; pinnedById: number | null } | null = null,
+  ): ITextRoomMessage {
+    const content = this.decryptContent(data.content);
+    let replyTo: ITextRoomMessageReply | null = null;
+    if (data.replyTo) {
+      const replyContent = this.decryptContent(data.replyTo.content);
+      replyTo = {
+        id: uuidStringify(data.replyTo.id),
+        senderId: data.replyTo.sender.id,
+        senderUsername: data.replyTo.sender.username,
+        content: replyContent,
+        isDeleted: false,
+      };
+    } else if (data.replyToId) {
+      replyTo = {
+        id: uuidStringify(data.replyToId),
+        senderId: null,
+        senderUsername: null,
+        content: null,
+        isDeleted: true,
+      };
+    }
+
+    return {
+      id: uuidStringify(data.id),
+      kind: z.enum(EMessageKind).parse(data.kind ?? EMessageKind.DEFAULT),
+      senderId: data.sender.id,
+      senderUsername: data.sender.username,
+      recipientId: data.recipient?.id ?? null,
+      roomId: data.room?.id ?? null,
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt,
+      content,
+      replyTo,
+      isRead,
+      attachments: [...attachments],
+      clientId: data.clientId ? uuidStringify(data.clientId) : null,
+      reactions: [...reactions],
+      mentions: data.mentions ?? {
+        userIds: [],
+        roleIds: [],
+        everyone: false,
+      },
+      pinnedAt: pin?.pinnedAt ?? null,
+      pinnedById: pin?.pinnedById ?? null,
+    };
+  }
+
+  private async loadAttachments(
+    messages: readonly MessageEntity[],
+  ): Promise<Map<string, IAttachment[]>> {
+    return this.attachmentsService.findAttachedByMessageIds(
+      messages.map((message) => message.id),
+    );
+  }
+
+  private async loadReactions(
+    messages: readonly MessageEntity[],
+  ): Promise<Map<string, ITextRoomReactionGroup[]>> {
+    if (messages.length === 0) {
+      return new Map();
+    }
+    const messageIds = messages.map((message) => message.id);
+    const rows = await this.messageReactionRepository.find({
+      message: { $in: messageIds },
+    });
+
+    const map = new Map<string, Map<string, number[]>>();
+    for (const row of rows) {
+      const msgId = uuidStringify(row.message.id);
+      let emojiMap = map.get(msgId);
+      if (!emojiMap) {
+        emojiMap = new Map();
+        map.set(msgId, emojiMap);
+      }
+      let userIds = emojiMap.get(row.emoji);
+      if (!userIds) {
+        userIds = [];
+        emojiMap.set(row.emoji, userIds);
+      }
+      userIds.push(row.user.id);
+    }
+
+    const result = new Map<string, ITextRoomReactionGroup[]>();
+    for (const [msgId, emojiMap] of map.entries()) {
+      const groups: ITextRoomReactionGroup[] = [];
+      for (const [emoji, userIds] of emojiMap.entries()) {
+        groups.push({
+          emoji,
+          count: userIds.length,
+          userIds,
+        });
+      }
+      result.set(msgId, groups);
+    }
+    return result;
+  }
+
+  private async loadPins(
+    messages: readonly MessageEntity[],
+  ): Promise<Map<string, { pinnedAt: Date; pinnedById: number | null }>> {
+    if (messages.length === 0) {
+      return new Map();
+    }
+    const rows = await this.pinnedMessageRepository.find({
+      message: { $in: messages.map((message) => message.id) },
+    });
+    const result = new Map<
+      string,
+      { pinnedAt: Date; pinnedById: number | null }
+    >();
+    for (const row of rows) {
+      result.set(uuidStringify(row.message.id), {
+        pinnedAt: row.pinnedAt,
+        pinnedById: row.pinnedBy?.id ?? null,
+      });
+    }
+    return result;
+  }
+
+  private isEmptyContent(content: string): boolean {
+    return htmlToPlainText(content).length === 0;
+  }
+
+  private messagePreview(
+    content: string,
+    attachments: readonly IAttachment[],
+  ): string {
+    const plain = htmlToPlainText(content);
+    if (plain.length > 0) {
+      return plain;
+    }
+    return `📎 ${attachments.map((item) => item.name).join(', ')}`;
+  }
+
+  private mentionMessagePreview(
+    content: string,
+    attachments: readonly IAttachment[],
+    usersById: Record<number, { username: string }>,
+    rolesById: Record<number, { name: string }>,
+  ): string {
+    const mentionText = htmlToMentionText(content);
+    const rendered = this.mentionsService
+      .renderPlainPreview(mentionText, usersById, rolesById)
+      .trim();
+    if (rendered.length > 0) {
+      return rendered;
+    }
+    return `📎 ${attachments.map((item) => item.name).join(', ')}`;
+  }
+
+  private sameMessageTarget(
+    message: MessageEntity,
+    dto: CreateMessageDto,
+  ): boolean {
+    return (
+      (message.room?.id ?? null) === (dto.roomId ?? null) &&
+      (message.recipient?.id ?? null) === (dto.recipientId ?? null)
+    );
+  }
+
+  private async existingMessageDto(
+    user: GetUserSafeDto,
+    message: MessageEntity,
+  ): Promise<ITextRoomMessage> {
+    const [attachments, reactions, isReadMap, pins] = await Promise.all([
+      this.loadAttachments([message]),
+      this.loadReactions([message]),
+      this.buildIsReadMap([message], user.id),
+      this.loadPins([message]),
+    ]);
+    const id = uuidStringify(message.id);
+    return this.entityToDto(
+      message,
+      isReadMap.get(id) ?? false,
+      attachments.get(id) ?? [],
+      reactions.get(id) ?? [],
+      pins.get(id) ?? null,
+    );
+  }
+
+  /**
+   * Batch-load read status for a list of messages for a given user.
+   * For own messages: isRead = true if at least one other user has a read record.
+   * For others' messages: isRead = true if the current user has a read record.
+   */
+  private async buildIsReadMap(
+    messages: MessageEntity[],
+    currentUserId: number,
+  ): Promise<Map<string, boolean>> {
+    const map = new Map<string, boolean>();
+    if (messages.length === 0) return map;
+
+    const rawIds = messages.map((m) => m.id);
+
+    const reads = await this.messageReadRepository.find(
+      { message: { $in: rawIds } },
+      { fields: ['message', 'reader'] },
+    );
+
+    // Group readers by message id (hex string key)
+    const readersByMsg = new Map<string, Set<number>>();
+    for (const r of reads) {
+      const key = uuidStringify(r.message.id);
+      const readers = readersByMsg.get(key) ?? new Set<number>();
+      readers.add(r.reader.id);
+      readersByMsg.set(key, readers);
+    }
+
+    for (const msg of messages) {
+      const key = uuidStringify(msg.id);
+      const readers = readersByMsg.get(key) ?? new Set<number>();
+      const isSelfMessage =
+        msg.recipient != null && msg.sender.id === msg.recipient.id;
+      if (isSelfMessage) {
+        map.set(key, true);
+      } else if (msg.sender.id === currentUserId) {
+        // isRead = at least one OTHER user has read it
+        const othersRead = [...readers].some((id) => id !== currentUserId);
+        map.set(key, othersRead);
+      } else {
+        // isRead = current user has read it
+        map.set(key, readers.has(currentUserId));
+      }
+    }
+
+    return map;
+  }
+
+  private get messageQueryBuilder(): SqlEntityRepository<MessageEntity> {
+    return this
+      .messageRepository as unknown as SqlEntityRepository<MessageEntity>;
+  }
+
+  private createUnreadMessageIdsSubquery(userId: number) {
+    // toRaw() is required: MessageEntity.id is Uint8Array, and FilterQuery
+    // processWhere would otherwise convert the QueryBuilder via Uint8ArrayType.
+    return (
+      this
+        .messageReadRepository as unknown as SqlEntityRepository<MessageReadEntity>
+    )
+      .createQueryBuilder('mr')
+      .select('mr.message')
+      .where({ reader: userId })
+      .toRaw();
+  }
+
+  private async findFirstUnreadId(
+    user: GetUserSafeDto,
+    baseWhere: FilterQuery<MessageEntity>,
+  ): Promise<Uint8Array | null> {
+    const unread = await this.messageRepository.findOne(
+      {
+        ...baseWhere,
+        kind: EMessageKind.DEFAULT,
+        sender: { $ne: user.id },
+        id: { $nin: this.createUnreadMessageIdsSubquery(user.id) },
+      } as FilterQuery<MessageEntity>,
+      {
+        orderBy: { createdAt: 'ASC' },
+        fields: ['id'],
+      },
+    );
+    return unread?.id ?? null;
+  }
+
+  private async toListItems(
+    messages: MessageEntity[],
+    userId: number,
+  ): Promise<MessageDto[]> {
+    const [isReadMap, attachments, reactions, pins] = await Promise.all([
+      this.buildIsReadMap(messages, userId),
+      this.loadAttachments(messages),
+      this.loadReactions(messages),
+      this.loadPins(messages),
+    ]);
+    return messages.map((m) => {
+      const id = uuidStringify(m.id);
+      return this.entityToDto(
+        m,
+        isReadMap.get(id) ?? false,
+        attachments.get(id) ?? [],
+        reactions.get(id) ?? [],
+        pins.get(id) ?? null,
+      );
+    });
+  }
+
+  private async buildChatWhere(
+    user: GetUserSafeDto,
+    target: { roomId?: number | null; recipientId?: number | null },
+  ): Promise<
+    FilterQuery<MessageEntity> & { $and?: FilterQuery<MessageEntity>[] }
+  > {
+    const { roomId, recipientId } = target;
+    const baseWhere: FilterQuery<MessageEntity> & {
+      $and?: FilterQuery<MessageEntity>[];
+    } = {};
+
+    if (recipientId) {
+      if (recipientId === user.id) {
+        baseWhere.sender = user.id;
+        baseWhere.recipient = user.id;
+      } else {
+        baseWhere.$or = [
+          { sender: user.id, recipient: recipientId },
+          { sender: recipientId, recipient: user.id },
+        ];
+      }
+    } else if (roomId) {
+      await this.roomsFacade.assertCanAccessRoom(user, roomId);
+      baseWhere.room = roomId;
+    } else {
+      throw new Error('Either recipientId or chatRoomId must be provided');
+    }
+
+    return baseWhere;
+  }
+
+  /**
+   * Ids of messages that contain every trigram hash.
+   * A `searchTokens` condition per trigram is a separate to-many join, and
+   * those joins multiply token rows before the hash predicate is applied.
+   */
+  private messagesMatchingEveryToken(hashes: readonly string[]) {
+    const em = this.em as unknown as SqlEntityManager;
+    return em
+      .createQueryBuilder(MessageSearchTokenEntity, 't')
+      .select('t.message')
+      .where({ tokenHash: { $in: [...hashes] } })
+      .groupBy('t.message')
+      .having('count(distinct t.token_hash) = ?', [hashes.length])
+      .toRaw();
+  }
+
+  private pinChatFilter(
+    userId: number,
+    roomId: number | null | undefined,
+    recipientId: number | null | undefined,
+  ): PinChatFilter {
+    if (recipientId) {
+      return {
+        userLow: Math.min(userId, recipientId),
+        userHigh: Math.max(userId, recipientId),
+      };
+    }
+    if (roomId) {
+      return { room: roomId };
+    }
+    throw new Error('Either recipientId or chatRoomId must be provided');
+  }
+
+  private pinParticipantIds(message: MessageEntity): {
+    roomId: number | null;
+    userLowId: number | null;
+    userHighId: number | null;
+  } {
+    if (message.room) {
+      return { roomId: message.room.id, userLowId: null, userHighId: null };
+    }
+    const left = message.sender.id;
+    const right = message.recipient?.id ?? left;
+    return {
+      roomId: null,
+      userLowId: Math.min(left, right),
+      userHighId: Math.max(left, right),
+    };
+  }
+
+  private searchHashes(search: string | undefined): string[] {
+    if (!search) {
+      return [];
+    }
+    return [
+      ...new Set(
+        extractTrigrams(search).map((trigram) =>
+          this.searchTokenService.hash(trigram),
+        ),
+      ),
+    ];
+  }
+
+  private compareMessageIds(left: Uint8Array, right: Uint8Array): number {
+    return Buffer.compare(Buffer.from(left), Buffer.from(right));
+  }
+
+  /** Pin ids in this chat that match the search. `null` means the search is not applied. */
+  private async pinnedIdsMatchingSearch(
+    chatFilter: FilterQuery<PinnedMessageEntity>,
+    search: string | undefined,
+  ): Promise<Uint8Array[] | null> {
+    const hashes = this.searchHashes(search);
+    if (hashes.length === 0) {
+      return null;
+    }
+    const pins = await this.pinnedMessageRepository.find(chatFilter);
+    const pinIds = pins.map((pin) => pin.message.id);
+    if (pinIds.length === 0) {
+      return [];
+    }
+    const matched = await this.messageRepository.find(
+      {
+        id: { $in: pinIds },
+        $and: [{ id: { $in: this.messagesMatchingEveryToken(hashes) } }],
+      } as FilterQuery<MessageEntity>,
+      { fields: ['id'] },
+    );
+    return matched.map((message) => message.id);
+  }
+
+  private pagePinnedIdList(
+    ids: readonly Uint8Array[],
+    dto: PinnedMessageListRequestDto,
+  ): {
+    ids: Uint8Array[];
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+  } {
+    const newestFirst = [...ids].sort((left, right) =>
+      this.compareMessageIds(right, left),
+    );
+    const oldestFirst = [...newestFirst].reverse();
+    if (dto.aroundId) {
+      const around = parse(dto.aroundId);
+      const index = oldestFirst.findIndex(
+        (id) => this.compareMessageIds(id, around) === 0,
+      );
+      if (index < 0) {
+        return { ids: [], hasMoreBefore: false, hasMoreAfter: false };
+      }
+      const beforeLimit = Math.floor((dto.limit - 1) / 2);
+      const afterLimit = dto.limit - 1 - beforeLimit;
+      const before = oldestFirst.slice(Math.max(0, index - beforeLimit), index);
+      const after = oldestFirst.slice(index + 1, index + 1 + afterLimit);
+      return {
+        ids: [...before, oldestFirst[index], ...after],
+        hasMoreBefore: index > before.length,
+        hasMoreAfter: oldestFirst.length - index - 1 > after.length,
+      };
+    }
+    if (dto.beforeId) {
+      const cursor = parse(dto.beforeId);
+      const older = newestFirst.filter(
+        (id) => this.compareMessageIds(id, cursor) < 0,
+      );
+      return {
+        ids: older.slice(0, dto.limit),
+        hasMoreBefore: older.length > dto.limit,
+        hasMoreAfter: true,
+      };
+    }
+    if (dto.afterId) {
+      const cursor = parse(dto.afterId);
+      const newer = oldestFirst.filter(
+        (id) => this.compareMessageIds(id, cursor) > 0,
+      );
+      return {
+        ids: newer.slice(0, dto.limit),
+        hasMoreBefore: true,
+        hasMoreAfter: newer.length > dto.limit,
+      };
+    }
+    return {
+      ids: newestFirst.slice(0, dto.limit),
+      hasMoreBefore: newestFirst.length > dto.limit,
+      hasMoreAfter: false,
+    };
+  }
+
+  private async loadMessagesInOrder(
+    ids: readonly Uint8Array[],
+  ): Promise<MessageEntity[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await this.messageRepository.find(
+      { id: { $in: [...ids] } },
+      {
+        populate: ['sender', 'recipient', 'room', 'replyTo', 'replyTo.sender'],
+      },
+    );
+    const byId = new Map(rows.map((row) => [uuidStringify(row.id), row]));
+    return ids.flatMap((id) => {
+      const row = byId.get(uuidStringify(id));
+      return row ? [row] : [];
+    });
+  }
+
+  private async queryPinnedPage(
+    chatFilter: PinChatFilter,
+    dto: PinnedMessageListRequestDto,
+  ): Promise<{
+    ids: Uint8Array[];
+    hasMoreBefore: boolean;
+    hasMoreAfter: boolean;
+  }> {
+    if (dto.aroundId) {
+      const around = parse(dto.aroundId);
+      const target = await this.pinnedMessageRepository.findOne({
+        ...chatFilter,
+        message: around,
+      });
+      if (!target) {
+        return { ids: [], hasMoreBefore: false, hasMoreAfter: false };
+      }
+      const beforeLimit = Math.floor((dto.limit - 1) / 2);
+      const afterLimit = dto.limit - 1 - beforeLimit;
+      const [beforeRows, afterRows] = await Promise.all([
+        beforeLimit > 0
+          ? this.pinnedMessageRepository.find(
+              { ...chatFilter, message: { $lt: around } },
+              { limit: beforeLimit + 1, orderBy: { message: { id: 'DESC' } } },
+            )
+          : Promise.resolve([]),
+        afterLimit > 0
+          ? this.pinnedMessageRepository.find(
+              { ...chatFilter, message: { $gt: around } },
+              { limit: afterLimit + 1, orderBy: { message: { id: 'ASC' } } },
+            )
+          : Promise.resolve([]),
+      ]);
+      const trimmedBefore = beforeRows.slice(0, beforeLimit);
+      const trimmedAfter = afterRows.slice(0, afterLimit);
+      return {
+        ids: [
+          ...trimmedBefore.reverse().map((row) => row.message.id),
+          target.message.id,
+          ...trimmedAfter.map((row) => row.message.id),
+        ],
+        hasMoreBefore: beforeRows.length > beforeLimit,
+        hasMoreAfter: afterRows.length > afterLimit,
+      };
+    }
+
+    if (dto.beforeId) {
+      const rows = await this.pinnedMessageRepository.find(
+        { ...chatFilter, message: { $lt: parse(dto.beforeId) } },
+        { limit: dto.limit + 1, orderBy: { message: { id: 'DESC' } } },
+      );
+      return {
+        ids: rows.slice(0, dto.limit).map((row) => row.message.id),
+        hasMoreBefore: rows.length > dto.limit,
+        hasMoreAfter: true,
+      };
+    }
+
+    if (dto.afterId) {
+      const rows = await this.pinnedMessageRepository.find(
+        { ...chatFilter, message: { $gt: parse(dto.afterId) } },
+        { limit: dto.limit + 1, orderBy: { message: { id: 'ASC' } } },
+      );
+      return {
+        ids: rows.slice(0, dto.limit).map((row) => row.message.id),
+        hasMoreBefore: true,
+        hasMoreAfter: rows.length > dto.limit,
+      };
+    }
+
+    const rows = await this.pinnedMessageRepository.find(chatFilter, {
+      limit: dto.limit + 1,
+      orderBy: { message: { id: dto.oldest ? 'ASC' : 'DESC' } },
+    });
+    return {
+      ids: rows.slice(0, dto.limit).map((row) => row.message.id),
+      hasMoreBefore: dto.oldest ? false : rows.length > dto.limit,
+      hasMoreAfter: dto.oldest ? rows.length > dto.limit : false,
+    };
+  }
+
+  async listPinned(
+    user: GetUserSafeDto,
+    dto: PinnedMessageListRequestDto,
+  ): Promise<PinnedMessageListResponseDto> {
+    await this.buildChatWhere(user, {
+      roomId: dto.roomId,
+      recipientId: dto.recipientId,
+    });
+    const chatFilter = this.pinChatFilter(user.id, dto.roomId, dto.recipientId);
+    const allowedIds = await this.pinnedIdsMatchingSearch(
+      chatFilter,
+      dto.search,
+    );
+    const total = allowedIds
+      ? allowedIds.length
+      : await this.pinnedMessageRepository.count(chatFilter);
+    const page = allowedIds
+      ? this.pagePinnedIdList(allowedIds, dto)
+      : await this.queryPinnedPage(chatFilter, dto);
+    const index = await this.pinnedBannerIndex(chatFilter, dto, page.ids);
+    return {
+      items: await this.toListItems(
+        await this.loadMessagesInOrder(page.ids),
+        user.id,
+      ),
+      firstUnreadMessageId: null,
+      hasMoreBefore: page.hasMoreBefore,
+      hasMoreAfter: page.hasMoreAfter,
+      total,
+      ...(index != null ? { index } : {}),
+    };
+  }
+
+  /** Older-pin count for a one-pin banner lookup. `0` is the oldest pin. */
+  private async pinnedBannerIndex(
+    chatFilter: PinChatFilter,
+    dto: PinnedMessageListRequestDto,
+    ids: readonly Uint8Array[],
+  ): Promise<number | null> {
+    if (dto.search?.trim() || dto.limit !== 1 || ids.length !== 1) {
+      return null;
+    }
+    return this.pinnedMessageRepository.count({
+      ...chatFilter,
+      message: { $lt: ids[0] },
+    });
+  }
+
+  private encryptContent(plain: string): string {
+    return this.secretBoxService.encrypt(plain, CHAT_MESSAGE_PURPOSE);
+  }
+
+  private decryptContent(content: string): string {
+    return this.secretBoxService.decrypt(content, CHAT_MESSAGE_PURPOSE);
+  }
+
+  private indexSearchTokens(
+    em: EntityManager,
+    message: MessageEntity,
+    content: string,
+  ): void {
+    const trigrams = extractTrigrams(content);
+    trigrams.forEach((t) => {
+      const tokenHash = this.searchTokenService.hash(t);
+      const tokenEntity = em.create(MessageSearchTokenEntity, {
+        tokenHash,
+        message,
+      });
+      message.searchTokens.add(tokenEntity);
+    });
+  }
+
+  /**
+   * SQLite and PostgreSQL ignore an existing `(message_id, reader_id)` pair
+   * with `ON CONFLICT`. MySQL uses `INSERT IGNORE` for the same unique key.
+   */
+  private messageReadsInsertSql(where: string): string {
+    const platformName = this.em.getPlatform().constructor.name;
+    const mysql = platformName.includes('MySql');
+    const verb = mysql ? 'insert ignore into' : 'insert into';
+    const conflict = mysql
+      ? ''
+      : ' on conflict (message_id, reader_id) do nothing';
+    return `${verb} message_reads (message_id, reader_id, read_at) select m.id, ?, CURRENT_TIMESTAMP from messages m where ${where}${conflict}`;
+  }
+
+  private async lockPinChat(
+    tx: EntityManager,
+    participants: {
+      roomId: number | null;
+      userLowId: number | null;
+    },
+  ): Promise<void> {
+    const sqlite = this.em.getPlatform().constructor.name.includes('Sqlite');
+    const connection = tx.getConnection();
+    if (participants.roomId != null) {
+      await connection.execute(
+        sqlite
+          ? 'update rooms set name = name where id = ?'
+          : 'select id from rooms where id = ? for update',
+        [participants.roomId],
+      );
+      return;
+    }
+    if (participants.userLowId == null) {
+      return;
+    }
+    await connection.execute(
+      sqlite
+        ? 'update users set username = username where id = ?'
+        : 'select id from users where id = ? for update',
+      [participants.userLowId],
+    );
+  }
+
+  private assertMessageParticipant(
+    user: GetUserSafeDto,
+    message: MessageEntity,
+  ): void {
+    const isParticipant = message.room
+      ? this.roomsFacade.canAccessRoom(user, message.room)
+      : message.sender.id === user.id || message.recipient?.id === user.id;
+
+    if (!isParticipant) {
+      throw AppException.forbidden(
+        ApiErrorCode.MESSAGE_ACCESS_DENIED,
+        'Access denied',
+      );
+    }
+  }
+
+  private assertDefaultMessageKind(message: MessageEntity): void {
+    if ((message.kind ?? EMessageKind.DEFAULT) !== EMessageKind.DEFAULT) {
+      throw AppException.badRequest(
+        ApiErrorCode.MESSAGE_SERVICE_ACTION_FORBIDDEN,
+        'Action is not allowed on a service message',
+      );
+    }
   }
 }

@@ -19,13 +19,39 @@
         </button>
       }
     } @else {
-      <button
-        tuiOption
-        [iconEnd]="icons.reply"
-        (click)="onReply()">
-        {{ 'GENERAL.REPLY' | translate }}
-      </button>
-      @if (canEdit()) {
+      @if (showGoToMessage()) {
+        <button
+          tuiOption
+          [iconEnd]="icons['message-circle']"
+          (click)="onGoToMessage()">
+          {{ 'ROOMS.MEDIA.GO_TO_MESSAGE' | translate }}
+        </button>
+      } @else {
+        <button
+          tuiOption
+          [iconEnd]="icons.reply"
+          (click)="onReply()">
+          {{ 'GENERAL.REPLY' | translate }}
+        </button>
+      }
+      @if (canPin()) {
+        @if (isPinned()) {
+          <button
+            tuiOption
+            [iconEnd]="icons['pin-off']"
+            (click)="onUnpin()">
+            {{ 'GENERAL.UNPIN' | translate }}
+          </button>
+        } @else {
+          <button
+            tuiOption
+            [iconEnd]="icons.pin"
+            (click)="onPin()">
+            {{ 'GENERAL.PIN' | translate }}
+          </button>
+        }
+      }
+      @if (canEdit() && !showGoToMessage()) {
         <button
           tuiOption
           [iconEnd]="icons.edit"

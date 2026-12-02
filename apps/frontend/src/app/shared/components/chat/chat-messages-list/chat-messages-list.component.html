@@ -24,16 +24,26 @@
           [appVirtualMeasureIndex]="item.index"
           [style.transform]="'translateY(' + item.start + 'px) scaleY(-1)'">
           @if (row?.kind === 'message') {
-            <app-chat-message
-              appIsVisible
-              [appIsVisibleRoot]="scrollContainer"
-              [message]="row.message"
-              [series]="row.series"
-              (appIsVisible)="onMessageVisibility(row.message, $event)" />
+            @if (variant() === 'pinned') {
+              <app-chat-message
+                [message]="row.message"
+                [series]="row.series"
+                [pinnedView]="true"
+                (goToMessage)="pinnedStore.jumpToPinnedMessage($event)" />
+            } @else {
+              <app-chat-message
+                appIsVisible
+                [appIsVisibleRoot]="scrollContainer"
+                [message]="row.message"
+                [series]="row.series"
+                (appIsVisible)="onMessageVisibility(row.message, $event)" />
+            }
           } @else if (row?.kind === 'divider') {
             <app-chat-system-item id="unread-divider">
               {{ 'CHAT.UNREAD_MESSAGES' | translate }}
             </app-chat-system-item>
+          } @else if (row?.kind === 'service') {
+            <app-chat-service-message [message]="row.message" />
           } @else if (row) {
             <div
               class="skeleton-row"
@@ -45,7 +55,7 @@
   </div>
 </div>
 
-@if (shouldShowScrollButton()) {
+@if (variant() === 'chat' && shouldShowScrollButton()) {
   <tui-badged-content class="scroll-to-bottom">
     @if (unreadCount(); as count) {
       <tui-badge-notification
