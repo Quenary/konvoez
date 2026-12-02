@@ -1,8 +1,7 @@
-@if (pinnedStore.isViewOpen()) {
-  <app-chat-pinned-view
-    [canPin]="canPin()"
-    (closeView)="pinnedStore.closePinnedView()" />
-} @else {
+<div
+  class="chat-shell"
+  [class._covered]="pinnedStore.isViewOpen()"
+  [attr.inert]="pinnedStore.isViewOpen() ? '' : null">
   <header
     tuiHeader
     class="room-header">
@@ -120,4 +119,10 @@
       {{ 'ROOMS.DROP_FILES_HERE' | translate }}
     </div>
   </div>
+</div>
+
+@if (pinnedStore.isViewOpen()) {
+  <app-chat-pinned-view
+    [canPin]="canPin()"
+    (closeView)="pinnedStore.closePinnedView()" />
 }

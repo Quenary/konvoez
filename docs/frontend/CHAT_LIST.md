@@ -1,6 +1,6 @@
 # Frontend chat list
 
-The message list of text rooms and direct chats (`ChatMessagesListComponent`) is virtualized with [`@tanstack/angular-virtual`](https://tanstack.com/virtual/latest/docs/framework/angular/angular-virtual). Only the visible rows plus an overscan are in the DOM. The same list renders the pinned view (`variant` `pinned`): the pinned page, without read receipts, the unread divider, or the scroll-to-bottom badge. Paging and unread rules: [Chat reading](../CHAT_READING.md).
+The message list of text rooms and direct chats (`ChatMessagesListComponent`) is virtualized with [`@tanstack/angular-virtual`](https://tanstack.com/virtual/latest/docs/framework/angular/angular-virtual). Only the visible rows plus an overscan are in the DOM. The same list renders the pinned view (`variant` `pinned`): the pinned page, without read receipts, the unread divider, or the scroll-to-bottom badge. Opening the pinned view hides the chat list without destroying it, so the scroll position and the composer stay. Paging and unread rules: [Chat reading](../CHAT_READING.md).
 
 ## Rows
 
@@ -50,7 +50,7 @@ flowchart LR
 ```
 
 - `IsVisibleDirective` (`appIsVisible`) observes its host inside `appIsVisibleRoot` (the list passes its scroll container; otherwise the viewport) and emits when visibility crosses `appIsVisibleThreshold`.
-- The list enqueues incoming unread messages that stay visible once scrolling and jumps settle, so messages that only flew by are not marked read.
+- The list enqueues incoming unread messages that stay visible once scrolling and jumps settle, so messages that only flew by are not marked read. Receipts wait while the pinned view covers the chat.
 
 ## Message chrome
 

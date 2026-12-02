@@ -32,7 +32,6 @@ import { ChatMessagesListComponent } from './chat-messages-list/chat-messages-li
 import { ChatPinnedBannerComponent } from './chat-pinned-banner/chat-pinned-banner.component';
 import { ChatPinnedViewComponent } from './chat-pinned-view/chat-pinned-view.component';
 import { ChatSearchFieldComponent } from './chat-search-field/chat-search-field.component';
-import { ChatSuspendState } from './chat-suspend-state';
 import { ChatStore } from './chat.store';
 import { PinnedChatStore } from './pinned-chat.store';
 import {
@@ -72,12 +71,7 @@ import { icons } from '@constants';
     LastSeenPipe,
     FileDropDirective,
   ],
-  providers: [
-    ChatStore,
-    PinnedChatStore,
-    ComposerFocusService,
-    ChatSuspendState,
-  ],
+  providers: [ChatStore, PinnedChatStore, ComposerFocusService],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

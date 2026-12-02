@@ -164,6 +164,7 @@ describe('ChatMessagesListComponent', () => {
     jumpToPinnedMessage: vi.fn(),
     syncPinnedBanner: vi.fn(),
     setViewportEdges: vi.fn(),
+    isViewOpen: signal(false),
   };
 
   const mockUsersStore = {
@@ -203,6 +204,7 @@ describe('ChatMessagesListComponent', () => {
     mockPinnedStore.hasMoreAfter.set(false);
     mockPinnedStore.loadingOlder.set(false);
     mockPinnedStore.loadingNewer.set(false);
+    mockPinnedStore.isViewOpen.set(false);
     mockUnreadCountsStore.rooms.set({});
     mockUnreadCountsStore.direct.set({});
     virtualizer = createFakeVirtualizer();
@@ -770,6 +772,21 @@ describe('ChatMessagesListComponent', () => {
       await settle();
 
       expect(readQueue.enqueue).toHaveBeenCalledTimes(1);
+      expect(readQueue.enqueue).toHaveBeenCalledWith('msg-2');
+    });
+
+    it('does not enqueue while the pinned view covers the chat', async () => {
+      await finishJump();
+      mockPinnedStore.isViewOpen.set(true);
+      await settle();
+      readQueue.enqueue.mockClear();
+      setVisible('msg-2', true);
+
+      expect(readQueue.enqueue).not.toHaveBeenCalled();
+
+      mockPinnedStore.isViewOpen.set(false);
+      await settle();
+
       expect(readQueue.enqueue).toHaveBeenCalledWith('msg-2');
     });
 

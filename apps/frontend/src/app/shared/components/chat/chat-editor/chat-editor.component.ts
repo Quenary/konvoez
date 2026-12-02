@@ -60,7 +60,6 @@ import {
   TMentionSegment,
 } from '@konvoez/shared';
 import { TextContentPipe } from '@shared/pipes/text-content.pipe';
-import { ChatSuspendState } from '../chat-suspend-state';
 import { ComposerDraftsService, TChatKey } from '../composer-drafts';
 import {
   ComposerFocusService,
@@ -248,7 +247,6 @@ export class ChatEditorComponent {
   private readonly composerFocus = inject(ComposerFocusService, {
     optional: true,
   });
-  private readonly suspend = inject(ChatSuspendState, { optional: true });
   protected readonly mentionsEnabled = inject(CHAT_MENTIONS_ENABLED);
 
   protected readonly icons = icons;
@@ -469,7 +467,6 @@ export class ChatEditorComponent {
   private detachComposerFocus: (() => void) | null = null;
   private lastReplyToMessageId: string | null = null;
   private lastEditableMessageKey: string | null = null;
-  private restoredSuspend = false;
 
   constructor() {
     effect(() => {
@@ -477,18 +474,6 @@ export class ChatEditorComponent {
       const currentKey = editableMessage
         ? `${editableMessage.id}:${editableMessage.content}`
         : null;
-
-      if (!this.restoredSuspend) {
-        this.restoredSuspend = true;
-        const parked = this.suspend?.takeComposer() ?? null;
-        if (parked) {
-          untracked(() => {
-            this.control.setValue(parked.text, { emitEvent: false });
-            this.files.set(parked.files);
-            this.lastEditableMessageKey = currentKey;
-          });
-        }
-      }
 
       if (currentKey === this.lastEditableMessageKey) {
         return;
@@ -573,11 +558,6 @@ export class ChatEditorComponent {
     this.destroyRef.onDestroy(() => {
       this.detachComposerFocus?.();
       const files = this.files();
-      if (this.suspend) {
-        this.suspend.parkComposer(this.control.value, files);
-        this.files.set([]);
-        return;
-      }
       const key = this.chatKey;
       if (key) {
         this.drafts.stash(key, files);

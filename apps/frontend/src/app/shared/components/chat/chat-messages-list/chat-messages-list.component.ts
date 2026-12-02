@@ -28,7 +28,6 @@ import { IsVisibleDirective } from '@shared/directives/is-visible.directive';
 import { ChatMessageComponent } from '../chat-message/chat-message.component';
 import { ChatServiceMessageComponent } from '../chat-service-message/chat-service-message.component';
 import { ChatSystemItemComponent } from '../chat-system-item/chat-system-item.component';
-import { ChatSuspendState } from '../chat-suspend-state';
 import { ChatStore, IMessageEntity } from '../chat.store';
 import { PinnedChatStore } from '../pinned-chat.store';
 import { ChatTarget } from '../chat-target';
@@ -149,7 +148,6 @@ export class ChatMessagesListComponent {
   private readonly readQueue = inject(MessageReadQueueService);
   private readonly injector = inject(Injector);
   private readonly currentUser = inject(Store).selectSignal(selectCurrentUser);
-  private readonly suspend = inject(ChatSuspendState, { optional: true });
 
   public readonly variant = input<'chat' | 'pinned'>('chat');
 
@@ -242,13 +240,6 @@ export class ChatMessagesListComponent {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       this.clearJumpFallback();
-      if (this.variant() !== 'chat' || !this.suspend) {
-        return;
-      }
-      const offset = this.virtualizer.scrollOffset();
-      if (offset != null) {
-        this.suspend.parkScroll(offset);
-      }
     });
 
     // A new chat: reset positioning and wait for its first page.
@@ -483,7 +474,9 @@ export class ChatMessagesListComponent {
 
     effect(() => {
       const variant = this.variant();
-      if (variant === 'pinned' || this.readBlocked()) {
+      const pinnedViewOpen = this.pinnedStore.isViewOpen();
+      const blocked = this.readBlocked();
+      if (variant === 'pinned' || pinnedViewOpen || blocked) {
         return;
       }
       untracked(() => this.flushVisible());
@@ -496,7 +489,7 @@ export class ChatMessagesListComponent {
     } else {
       this.visibleIds.delete(message.id);
     }
-    if (visible && !this.readBlocked()) {
+    if (visible && !this.readBlocked() && !this.pinnedStore.isViewOpen()) {
       this.flushVisible();
     }
   }
@@ -566,12 +559,6 @@ export class ChatMessagesListComponent {
       // chat jump so `jumping` clears when the virtualizer reports no scroll.
       this.startJump();
       this.scrollToLatest();
-      return;
-    }
-    const offset = this.suspend?.takeScroll() ?? null;
-    if (offset != null) {
-      this.startJump();
-      this.virtualizer.scrollToOffset(offset, { behavior: 'auto' });
       return;
     }
     const position = this.chatStore.initialPosition();
