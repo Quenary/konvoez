@@ -66,7 +66,7 @@ describe('RoomsStore', () => {
     };
 
     mockNotifications = {
-      open: vi.fn().mockReturnValue(of(null)),
+      open: vi.fn().mockReturnValue({ subscribe: vi.fn() }),
     };
 
     TestBed.configureTestingModule({
@@ -176,7 +176,7 @@ describe('RoomsStore', () => {
     expect(store.entityMap()[voiceRoom.id]).toBeUndefined();
   });
 
-  it('handles concurrent removes with errors and shows notifications for both', () => {
+  it('shows one notification when concurrent removes fail with the same error', () => {
     store.upsertOne(textRoom);
     store.upsertOne(voiceRoom);
 
@@ -187,7 +187,9 @@ describe('RoomsStore', () => {
     store.remove(textRoom.id);
     store.remove(voiceRoom.id);
 
-    expect(mockNotifications.open).toHaveBeenCalledTimes(2);
+    expect(mockNotifications.open).toHaveBeenCalledTimes(1);
+    expect(store.entityMap()[textRoom.id]).toEqual(textRoom);
+    expect(store.entityMap()[voiceRoom.id]).toEqual(voiceRoom);
   });
 
   it('handles concurrent creates and upserts both entities', () => {

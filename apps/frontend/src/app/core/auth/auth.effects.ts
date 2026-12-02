@@ -21,7 +21,7 @@ import { RoomsStore } from '@core/stores/rooms.store';
 import { DirectChatsStore } from '../../features/direct-chats/direct-chats.store';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { PushNotificationService } from '@core/services/push-notification.service';
 import { VoiceLeaveService } from '@core/services/voice-leave.service';
 import { SettingsStore } from '@core/stores/settings.store';
@@ -39,8 +39,8 @@ export class AuthEffects {
   private readonly directChatsStore = inject(DirectChatsStore);
   private readonly router = inject(Router);
   private readonly translateService = inject(TranslateService);
-  private readonly apiErrorService = inject(ApiErrorService);
   private readonly tuiNotificationsService = inject(TuiNotificationService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly pushNotificationService = inject(PushNotificationService);
   private readonly voiceLeaveService = inject(VoiceLeaveService);
   private readonly settingsStore = inject(SettingsStore);
@@ -278,14 +278,7 @@ export class AuthEffects {
           AuthActions.requestDeleteSelfError,
         ),
         tap(({ error }) => {
-          this.tuiNotificationsService
-            .open(this.apiErrorService.translate(error, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-              autoClose: 5000,
-              closable: true,
-              label: this.translateService.instant('GENERAL.REQ_ERR'),
-            })
-            .subscribe();
+          this.errorNotificationService.showRequestError(error);
         }),
       ),
     { dispatch: false },

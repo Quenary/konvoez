@@ -5,7 +5,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import { injectContext } from '@taiga-ui/polymorpheus';
 import {
   TuiButton,
@@ -14,7 +14,6 @@ import {
   TuiIcon,
   TuiInput,
   TuiLabel,
-  TuiNotificationService,
   TuiTextfield,
 } from '@taiga-ui/core';
 import {
@@ -25,7 +24,7 @@ import {
 } from '@taiga-ui/kit';
 import { TuiForm } from '@taiga-ui/layout';
 import { TwoFactorApiService } from '@core/api/two-factor-api.service';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { QrCodeComponent } from '@shared/components/qr-code/qr-code.component';
 import {
   createZodError,
@@ -66,9 +65,7 @@ export class TwoFactorSetupDialogComponent {
     injectContext<TuiDialogContext<string[] | null, void>>();
 
   private readonly twoFactorApiService = inject(TwoFactorApiService);
-  private readonly apiErrorService = inject(ApiErrorService);
-  private readonly notificationService = inject(TuiNotificationService);
-  private readonly translateService = inject(TranslateService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
 
   protected readonly step = signal<1 | 2>(1);
   protected readonly loading = signal(false);
@@ -133,14 +130,7 @@ export class TwoFactorSetupDialogComponent {
       },
       error: (err) => {
         this.loading.set(false);
-        this.notificationService
-          .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-            appearance: 'negative',
-            autoClose: 5000,
-            closable: true,
-            label: this.translateService.instant('GENERAL.REQ_ERR'),
-          })
-          .subscribe();
+        this.errorNotificationService.showRequestError(err);
       },
     });
   }
@@ -160,14 +150,7 @@ export class TwoFactorSetupDialogComponent {
       },
       error: (err) => {
         this.loading.set(false);
-        this.notificationService
-          .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-            appearance: 'negative',
-            autoClose: 5000,
-            closable: true,
-            label: this.translateService.instant('GENERAL.REQ_ERR'),
-          })
-          .subscribe();
+        this.errorNotificationService.showRequestError(err);
       },
     });
   }

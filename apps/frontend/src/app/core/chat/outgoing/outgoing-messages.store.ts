@@ -23,12 +23,8 @@ import {
   withEntities,
 } from '@ngrx/signals/entities';
 import { Store } from '@ngrx/store';
-import { TranslateService } from '@ngx-translate/core';
-import {
-  ApiErrorService,
-  parseApiError,
-} from '@core/services/api-error.service';
-import { TuiNotificationService } from '@taiga-ui/core';
+import { parseApiError } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { firstValueFrom, Subject, Subscription } from 'rxjs';
 import { ChatApiService } from '@core/api/chat-api.service';
 import { VideoPosterService } from '@core/services/video-poster.service';
@@ -88,22 +84,13 @@ export const OutgoingMessagesStore = signalStore(
       videoPosterService = inject(VideoPosterService),
       chatApi = inject(ChatApiService),
       ngrxStore = inject(Store),
-      translateService = inject(TranslateService),
-      notifications = inject(TuiNotificationService),
-      apiErrorService = inject(ApiErrorService),
+      errorNotificationService = inject(ErrorNotificationService),
     ) => {
       const currentUser = ngrxStore.selectSignal(selectCurrentUser);
       const callbacksByMessage = new Map<string, IOutgoingMessageCallbacks>();
 
       const showError = (error: unknown): void => {
-        notifications
-          .open(apiErrorService.translate(error, 'GENERAL.REQ_ERR'), {
-            appearance: 'negative',
-            autoClose: 5000,
-            closable: true,
-            label: translateService.instant('GENERAL.REQ_ERR'),
-          })
-          .subscribe();
+        errorNotificationService.showRequestError(error);
       };
 
       const failCallback = (tempId: string, error: unknown): void => {

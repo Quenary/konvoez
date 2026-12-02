@@ -36,7 +36,7 @@ import {
 } from '@taiga-ui/kit';
 import { InvitesApiService } from '@core/api/invites-api.service';
 import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { LayoutService } from '@core/services/layout.service';
 import { PublicStore } from '@core/stores/public.store';
 import { DayjsPipe } from '@shared/pipes/dayjs.pipe';
@@ -124,7 +124,7 @@ export class SettingsInvitesComponent {
   private readonly dialogService = inject(TuiResponsiveDialogService);
   private readonly translateService = inject(TranslateService);
   private readonly notificationService = inject(TuiNotificationService);
-  private readonly apiErrorService = inject(ApiErrorService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly injector = inject(Injector);
   private readonly layoutService = inject(LayoutService);
   private readonly publicStore = inject(PublicStore);
@@ -137,12 +137,7 @@ export class SettingsInvitesComponent {
   protected readonly invitesResource = resource({
     loader: () =>
       firstValueFrom(this.invitesApiService.list()).catch((err) => {
-        this.notificationService
-          .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-            appearance: 'negative',
-            label: this.translateService.instant('GENERAL.REQ_ERR'),
-          })
-          .subscribe();
+        this.errorNotificationService.showRequestError(err);
         return [] as IInvite[];
       }),
     defaultValue: [] as IInvite[],
@@ -280,12 +275,7 @@ export class SettingsInvitesComponent {
             .subscribe();
         },
         error: (err) => {
-          this.notificationService
-            .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-              label: this.translateService.instant('GENERAL.REQ_ERR'),
-            })
-            .subscribe();
+          this.errorNotificationService.showRequestError(err);
         },
       });
   }
@@ -300,12 +290,7 @@ export class SettingsInvitesComponent {
       )
       .subscribe({
         error: (err) => {
-          this.notificationService
-            .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-              label: this.translateService.instant('GENERAL.REQ_ERR'),
-            })
-            .subscribe();
+          this.errorNotificationService.showRequestError(err);
         },
       });
   }
@@ -320,11 +305,7 @@ export class SettingsInvitesComponent {
       )
       .subscribe({
         error: (err) => {
-          this.notificationService
-            .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-            })
-            .subscribe();
+          this.errorNotificationService.showRequestError(err);
         },
       });
   }

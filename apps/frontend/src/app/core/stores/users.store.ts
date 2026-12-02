@@ -10,9 +10,7 @@ import {
   withEntities,
 } from '@ngrx/signals/entities';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { TranslateService } from '@ngx-translate/core';
-import { ApiErrorService } from '@core/services/api-error.service';
-import { TuiNotificationService } from '@taiga-ui/core';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { catchError, EMPTY, exhaustMap, filter, pipe, tap } from 'rxjs';
 import { UsersApiService } from '@core/api/users-api.service';
 
@@ -34,9 +32,7 @@ export const UsersStore = signalStore(
     (
       store,
       usersApiService = inject(UsersApiService),
-      translateService = inject(TranslateService),
-      tuiNotificationsService = inject(TuiNotificationService),
-      apiErrorService = inject(ApiErrorService),
+      errorNotificationService = inject(ErrorNotificationService),
     ) => {
       const fetchAll = () =>
         usersApiService.list().pipe(
@@ -48,14 +44,7 @@ export const UsersStore = signalStore(
           }),
           catchError((error) => {
             patchState(store, { loading: false });
-            tuiNotificationsService
-              .open(apiErrorService.translate(error, 'GENERAL.REQ_ERR'), {
-                appearance: 'negative',
-                autoClose: 5000,
-                closable: true,
-                label: translateService.instant('GENERAL.REQ_ERR'),
-              })
-              .subscribe();
+            errorNotificationService.showRequestError(error);
             return EMPTY;
           }),
         );

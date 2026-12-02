@@ -21,7 +21,6 @@ import {
   TuiError,
   TuiInput,
   TuiLabel,
-  TuiNotificationService,
   TuiTextfield,
 } from '@taiga-ui/core';
 import { TuiResponsiveDialogService } from '@taiga-ui/addon-mobile';
@@ -34,7 +33,7 @@ import {
 } from '@taiga-ui/kit';
 import { TuiForm } from '@taiga-ui/layout';
 import { RolesApiService } from '@core/api/roles-api.service';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import {
   createZodError,
   createZodFieldValidator,
@@ -127,8 +126,7 @@ export class RoleDialogComponent {
   public readonly context =
     injectContext<TuiDialogContext<IRole | null, IRole | null>>();
   private readonly rolesApiService = inject(RolesApiService);
-  private readonly apiErrorService = inject(ApiErrorService);
-  private readonly notificationService = inject(TuiNotificationService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly translateService = inject(TranslateService);
   private readonly responsiveDialogService = inject(TuiResponsiveDialogService);
 
@@ -222,12 +220,7 @@ export class RoleDialogComponent {
         },
         error: (err) => {
           this.loading.set(false);
-          this.notificationService
-            .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-              label: this.translateService.instant('GENERAL.REQ_ERR'),
-            })
-            .subscribe();
+          this.errorNotificationService.showRequestError(err);
         },
       });
     } else {
@@ -246,12 +239,7 @@ export class RoleDialogComponent {
         },
         error: (err) => {
           this.loading.set(false);
-          this.notificationService
-            .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-              label: this.translateService.instant('GENERAL.REQ_ERR'),
-            })
-            .subscribe();
+          this.errorNotificationService.showRequestError(err);
         },
       });
     }
@@ -289,18 +277,9 @@ export class RoleDialogComponent {
           },
           error: (err) => {
             this.deleting.set(false);
-            this.notify(err);
+            this.errorNotificationService.showRequestError(err);
           },
         });
       });
-  }
-
-  private notify(err: unknown): void {
-    this.notificationService
-      .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-        appearance: 'negative',
-        label: this.translateService.instant('GENERAL.REQ_ERR'),
-      })
-      .subscribe();
   }
 }

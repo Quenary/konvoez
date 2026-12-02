@@ -7,16 +7,11 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { IUserFull } from '@konvoez/shared';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { DayjsPipe } from '@shared/pipes/dayjs.pipe';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 import { TuiTable } from '@taiga-ui/addon-table';
-import {
-  TuiHint,
-  TuiIcon,
-  TuiNotificationService,
-  TuiTitle,
-} from '@taiga-ui/core';
+import { TuiHint, TuiIcon, TuiTitle } from '@taiga-ui/core';
 import { TuiResponsiveDialogService } from '@taiga-ui/addon-mobile';
 import { TuiAutoColorPipe, TuiBadge, TuiFade } from '@taiga-ui/kit';
 import { TuiHeader } from '@taiga-ui/layout';
@@ -53,8 +48,7 @@ export class SettingsUserManagementComponent {
   private readonly userManagementApiService = inject(UserManagementApiService);
   private readonly dialogService = inject(TuiResponsiveDialogService);
   private readonly translateService = inject(TranslateService);
-  private readonly notificationService = inject(TuiNotificationService);
-  private readonly apiErrorService = inject(ApiErrorService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly injector = inject(Injector);
   private readonly layoutService = inject(LayoutService);
 
@@ -65,7 +59,7 @@ export class SettingsUserManagementComponent {
     stream: () =>
       this.userManagementApiService.list().pipe(
         catchError((err) => {
-          this.notify(err);
+          this.errorNotificationService.showRequestError(err);
           return of([] as IUserFull[]);
         }),
       ),
@@ -94,15 +88,6 @@ export class SettingsUserManagementComponent {
         },
       )
       .pipe(finalize(() => this.usersResource.reload()))
-      .subscribe();
-  }
-
-  private notify(err: unknown): void {
-    this.notificationService
-      .open(this.apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-        appearance: 'negative',
-        label: this.translateService.instant('GENERAL.REQ_ERR'),
-      })
       .subscribe();
   }
 }

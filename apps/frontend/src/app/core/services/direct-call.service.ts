@@ -28,7 +28,7 @@ import { TuiNotificationService } from '@taiga-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Store } from '@ngrx/store';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
-import { notifyError } from '@shared/functions/notify-error.function';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 
 export enum ECallStatus {
   IDLE = 'IDLE',
@@ -58,6 +58,7 @@ export class DirectCallService {
   private readonly voiceSessionStore = inject(VoiceSessionStore);
   private readonly notificationsService = inject(TuiNotificationService);
   private readonly translateService = inject(TranslateService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly store = inject(Store);
   private readonly router = inject(Router);
 
@@ -212,12 +213,7 @@ export class DirectCallService {
     } catch (err) {
       this.audioService.stopOutgoingDialing();
       this._activeCall.set(null);
-      notifyError(
-        this.notificationsService,
-        this.translateService,
-        'CALL.INITIATE_FAILED',
-        err,
-      );
+      this.errorNotificationService.show('CALL.INITIATE_FAILED', err);
     }
   }
 

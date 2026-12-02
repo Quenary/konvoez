@@ -9,16 +9,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import {
-  TuiButton,
-  TuiIcon,
-  TuiLabel,
-  TuiNotificationService,
-  TuiTitle,
-} from '@taiga-ui/core';
+import { TuiButton, TuiIcon, TuiLabel, TuiTitle } from '@taiga-ui/core';
 import { TuiButtonLoading, TuiFade, TuiSwitch } from '@taiga-ui/kit';
 import { TuiForm, TuiHeader } from '@taiga-ui/layout';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import {
   DEFAULT_USER_NOTIFICATION_SETTINGS,
   type TMentionType,
@@ -27,6 +21,7 @@ import {
 } from '@konvoez/shared';
 import { PushNotificationService } from '@core/services/push-notification.service';
 import { NotificationsApiService } from '@core/services/notifications-api.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { HeaderBackButtonComponent } from '@shared/components/header-back-button/header-back-button.component';
 import { RoutePageComponent } from '@shared/components/route-page/route-page.component';
 import { icons } from '@constants';
@@ -55,8 +50,7 @@ import { icons } from '@constants';
 export class SettingsNotificationsComponent {
   private readonly pushNotificationService = inject(PushNotificationService);
   private readonly notificationsApiService = inject(NotificationsApiService);
-  private readonly tuiNotificationService = inject(TuiNotificationService);
-  private readonly translateService = inject(TranslateService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
   private readonly destroyRef = inject(DestroyRef);
 
   public readonly compact = input<boolean>(false);
@@ -108,7 +102,9 @@ export class SettingsNotificationsComponent {
         error: () => {
           this.isSettingsLoading.set(false);
           this.settingsLoadFailed.set(true);
-          this.showError('SETTINGS.NOTIFICATIONS.LOAD_ERROR');
+          this.errorNotificationService.show(
+            'SETTINGS.NOTIFICATIONS.LOAD_ERROR',
+          );
         },
       });
   }
@@ -178,18 +174,10 @@ export class SettingsNotificationsComponent {
       .subscribe({
         error: () => {
           this.loadSettings();
-          this.showError('SETTINGS.NOTIFICATIONS.UPDATE_ERROR');
+          this.errorNotificationService.show(
+            'SETTINGS.NOTIFICATIONS.UPDATE_ERROR',
+          );
         },
       });
-  }
-
-  private showError(key: string): void {
-    this.tuiNotificationService
-      .open(this.translateService.instant(key), {
-        appearance: 'negative',
-        autoClose: 5000,
-        closable: true,
-      })
-      .subscribe();
   }
 }

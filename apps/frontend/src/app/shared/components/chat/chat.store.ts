@@ -38,7 +38,7 @@ import {
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
-import { ApiErrorService } from '@core/services/api-error.service';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { TuiNotificationService } from '@taiga-ui/core';
 import {
   catchError,
@@ -261,7 +261,7 @@ export const ChatStore = signalStore(
       unreadCountsStore = inject(UnreadCountsStore),
       outgoingStore = inject(OutgoingMessagesStore),
       ngrxStore = inject(Store),
-      apiErrorService = inject(ApiErrorService),
+      errorNotificationService = inject(ErrorNotificationService),
     ) => {
       const currentUser = ngrxStore.selectSignal(selectCurrentUser);
       /**
@@ -271,14 +271,7 @@ export const ChatStore = signalStore(
       const chatSwitch$ = new Subject<void>();
 
       const showError = (error: unknown): void => {
-        tuiNotificationsService
-          .open(apiErrorService.translate(error, 'GENERAL.REQ_ERR'), {
-            appearance: 'negative',
-            autoClose: 5000,
-            closable: true,
-            label: translateService.instant('GENERAL.REQ_ERR'),
-          })
-          .subscribe();
+        errorNotificationService.showRequestError(error);
       };
 
       const requestList = rxMethod<ITextRoomListRequest>(
@@ -1096,21 +1089,12 @@ export const ChatStore = signalStore(
       const outgoingStore = inject(OutgoingMessagesStore);
       const ngrxStore = inject(Store);
       const currentUser = ngrxStore.selectSignal(selectCurrentUser);
-      const apiErrorService = inject(ApiErrorService);
-      const tuiNotificationsService = inject(TuiNotificationService);
-      const translateService = inject(TranslateService);
+      const errorNotificationService = inject(ErrorNotificationService);
 
       fromEvent<TTextRoomError>(emitter, ETextRoomEvent.ERROR)
         .pipe(takeUntilDestroyed())
         .subscribe((err) => {
-          tuiNotificationsService
-            .open(apiErrorService.translate(err, 'GENERAL.REQ_ERR'), {
-              appearance: 'negative',
-              autoClose: 5000,
-              closable: true,
-              label: translateService.instant('GENERAL.REQ_ERR'),
-            })
-            .subscribe();
+          errorNotificationService.showRequestError(err);
         });
 
       socketReconnected$(socket)

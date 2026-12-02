@@ -7,11 +7,10 @@ import {
   output,
 } from '@angular/core';
 import { Store } from '@ngrx/store';
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 import {
   TuiDataList,
   TuiDropdown,
-  TuiNotificationService,
   TuiOptGroup,
   TuiOption,
 } from '@taiga-ui/core';
@@ -24,7 +23,7 @@ import { RoomsStore } from '@core/stores/rooms.store';
 import { VoiceAudioPreferencesStore } from '@core/voice/voice-audio-preferences.store';
 import { VoiceSessionStore } from '@core/voice/voice-session.store';
 import { VoiceSessionService } from '@core/services/voice-session.service';
-import { notifyError } from '@shared/functions/notify-error.function';
+import { ErrorNotificationService } from '@core/services/error-notification.service';
 import { UserDialogService } from '@shared/user-dialog/user-dialog.service';
 import { VolumeControlComponent } from '../volume-control/volume-control.component';
 
@@ -57,8 +56,7 @@ export class UserContextMenuComponent {
   private readonly roomsStore = inject(RoomsStore);
   private readonly voiceSessionService = inject(VoiceSessionService);
   private readonly userDialogService = inject(UserDialogService);
-  private readonly tuiNotificationService = inject(TuiNotificationService);
-  private readonly translateService = inject(TranslateService);
+  private readonly errorNotificationService = inject(ErrorNotificationService);
 
   public readonly peer = input.required<TVoiceRoomPeerUser>();
   public readonly roomId = input<number | null>(null);
@@ -143,12 +141,7 @@ export class UserContextMenuComponent {
     try {
       await this.voiceSessionService.moveMember(this.peer().id, target.id);
     } catch (error: unknown) {
-      notifyError(
-        this.tuiNotificationService,
-        this.translateService,
-        'GENERAL.UNKNOWN_ERROR',
-        error,
-      );
+      this.errorNotificationService.show('GENERAL.UNKNOWN_ERROR', error);
     }
     this.closeMenu.emit();
   }
@@ -161,12 +154,7 @@ export class UserContextMenuComponent {
     try {
       await this.voiceSessionService.disconnectMember(this.peer().id, roomId);
     } catch (error: unknown) {
-      notifyError(
-        this.tuiNotificationService,
-        this.translateService,
-        'GENERAL.UNKNOWN_ERROR',
-        error,
-      );
+      this.errorNotificationService.show('GENERAL.UNKNOWN_ERROR', error);
     }
     this.closeMenu.emit();
   }

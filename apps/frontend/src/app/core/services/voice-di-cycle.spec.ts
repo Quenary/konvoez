@@ -21,6 +21,7 @@ import { VoiceRoomTilesService } from '@shared/components/voice-room/voice-room-
 import { VoiceRoomActionsService } from '@shared/components/voice-room/voice-room-actions.service';
 import { VoiceLeaveService } from './voice-leave.service';
 import { DirectCallService } from './direct-call.service';
+import { ErrorNotificationService } from './error-notification.service';
 import { AudioService } from './audio.service';
 import { MicrophoneService } from './microphone.service';
 import { SpeakerService } from './speaker.service';
@@ -47,7 +48,7 @@ import { AuthSocketManager } from '@core/auth/auth-socket-manager.service';
  * SettingsStore → AUDIO_DEVICE_HANDLER → VoiceSessionService → Mediasoup →
  * Camera/ScreenCapture → SettingsStore (must be lazy via Injector).
  * Also covers voice stores, DirectCallService, VoiceLeaveService,
- * MicTestService, and VoiceRoomViewService used by the shared voice-room UI.
+ * MicTestService, VoiceRoomViewService, and ErrorNotificationService.
  */
 describe('voice DI graph', () => {
   beforeEach(() => {
@@ -205,6 +206,7 @@ describe('voice DI graph', () => {
         TestBed.inject(VoiceLobbyStore);
         TestBed.inject(VoiceAudioPreferencesStore);
         TestBed.inject(DirectCallService);
+        TestBed.inject(ErrorNotificationService);
         TestBed.inject(VoiceLeaveService);
         TestBed.inject(VoiceRoomViewService);
         TestBed.inject(ConsumerRegistry);
@@ -234,6 +236,7 @@ describe('voice DI graph', () => {
       expect(TestBed.inject(VoiceLobbyStore)).toBeTruthy();
       expect(TestBed.inject(VoiceAudioPreferencesStore)).toBeTruthy();
       expect(TestBed.inject(DirectCallService)).toBeTruthy();
+      expect(TestBed.inject(ErrorNotificationService)).toBeTruthy();
       expect(TestBed.inject(VoiceLeaveService)).toBeTruthy();
       expect(TestBed.inject(VoiceRoomViewService)).toBeTruthy();
       expect(TestBed.inject(ConsumerRegistry)).toBeTruthy();
