@@ -12,6 +12,6 @@ import { VoiceRoomGrantsModule } from '../voice-rooms/voice-room-grants.module';
   imports: [MikroOrmModule.forFeature([RoomEntity]), VoiceRoomGrantsModule],
   controllers: [RoomsController],
   providers: [RoomsService, RoomsAvatarsService, RoomsFacade],
-  exports: [RoomsService, RoomsFacade],
+  exports: [RoomsFacade],
 })
 export class RoomsModule {}

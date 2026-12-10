@@ -54,6 +54,5 @@ import { ChatMessagesService } from './chat-messages.service';
     ChatPinnedService,
     ChatMessagesService,
   ],
-  exports: [ChatService, MentionsService],
 })
 export class ChatModule {}

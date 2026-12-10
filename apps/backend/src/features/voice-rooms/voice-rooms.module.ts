@@ -11,6 +11,5 @@ import { VoiceRoomGrantsModule } from './voice-room-grants.module';
     VoiceRoomsStateService,
     DirectCallsStateService,
   ],
-  exports: [VoiceRoomsStateService],
 })
 export class VoiceRoomsModule {}
