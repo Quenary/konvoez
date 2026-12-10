@@ -106,6 +106,7 @@ To update the prebuilt image, run `docker compose pull && docker compose up -d`.
 - [Notifications](docs/NOTIFICATIONS.md)
 - [Message attachments](docs/ATTACHMENTS.md)
 - [Message reactions](docs/MESSAGE_REACTIONS.md)
+- [Message drafts](docs/MESSAGE_DRAFTS.md)
 
 **Development**
 

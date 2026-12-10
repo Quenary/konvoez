@@ -7,6 +7,7 @@
 | Value                  | At rest                          | Rotation                         |
 | ---------------------- | -------------------------------- | -------------------------------- |
 | Message text           | Secret box                       | Re-encrypted                     |
+| Draft text             | Secret box (`chat-draft`)        | Re-encrypted                     |
 | Search tokens          | HMAC-SHA256 trigrams of the text | Recomputed from the text         |
 | TOTP secret            | Secret box                       | Re-encrypted                     |
 | Recovery-code HMAC key | Secret box                       | Rewrapped; code hashes unchanged |

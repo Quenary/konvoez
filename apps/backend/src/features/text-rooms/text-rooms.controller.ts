@@ -28,6 +28,8 @@ import {
   PinnedMessageListResponseDto,
   ReadAllDto,
   UnreadCountsResponseDto,
+  MessageDraftDto,
+  UpsertMessageDraftDto,
   ToggleReactionDto,
   ReactionGroupDto,
   UnpinAllDto,
@@ -60,6 +62,30 @@ export class TextRoomsController {
     @Author() author: GetUserSafeDto,
   ): Promise<UnreadCountsResponseDto> {
     return await this.textRoomsService.getUnreadCounts(author);
+  }
+
+  @Get('drafts')
+  @ApiOkResponse({
+    type: MessageDraftDto,
+    isArray: true,
+    description: 'List message drafts of the current user',
+  })
+  async listDrafts(
+    @Author() author: GetUserSafeDto,
+  ): Promise<MessageDraftDto[]> {
+    return await this.textRoomsService.listDrafts(author);
+  }
+
+  @Put('drafts')
+  @ApiOkResponse({
+    type: MessageDraftDto,
+    description: 'Create, replace or clear a message draft',
+  })
+  async upsertDraft(
+    @Author() author: GetUserSafeDto,
+    @Body() body: UpsertMessageDraftDto,
+  ): Promise<MessageDraftDto> {
+    return await this.textRoomsService.upsertDraft(author, body);
   }
 
   @Post('unpin-all')

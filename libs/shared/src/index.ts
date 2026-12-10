@@ -4,6 +4,7 @@ export * from './text-room';
 export * from './schemas/base.schemas';
 export * from './schemas/settings.schemas';
 export * from './schemas/text-room.schemas';
+export * from './schemas/message-draft.schemas';
 export * from './schemas/user.schemas';
 export * from './schemas/role.schemas';
 export * from './schemas/profile.schemas';

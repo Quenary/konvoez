@@ -19,6 +19,18 @@ export function toChatKey(
   return null;
 }
 
+export function fromChatKey(key: TChatKey): {
+  roomId: number | null;
+  recipientId: number | null;
+} {
+  const [kind, raw] = key.split(':');
+  const id = Number(raw);
+  if (kind === 'room') {
+    return { roomId: id, recipientId: null };
+  }
+  return { roomId: null, recipientId: id };
+}
+
 @Injectable({ providedIn: 'root' })
 export class ComposerDraftsService {
   take(_key: TChatKey): readonly ILocalFile[] {

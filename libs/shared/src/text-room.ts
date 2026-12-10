@@ -1,9 +1,30 @@
 import { EPermission } from './enums';
-import { ITextRoomMessage } from './schemas/text-room.schemas';
 import { IUserSafe } from './schemas/user.schemas';
 
+const EMPTY_MESSAGE_HTML = /^(\s*<p>(\s|<br\s*\/?>)*<\/p>\s*)*$/i;
+
+export function isExactlyOneChatTarget(value: {
+  roomId?: number | null;
+  recipientId?: number | null;
+}): boolean {
+  return (value.roomId == null) !== (value.recipientId == null);
+}
+
+type TextRoomMessageAccess = {
+  senderId: number;
+  recipientId?: number | null;
+  roomId?: number | null;
+};
+
+type TextRoomChatTarget = Pick<TextRoomMessageAccess, 'recipientId' | 'roomId'>;
+
+export function isEmptyMessageHtml(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length === 0 || EMPTY_MESSAGE_HTML.test(trimmed);
+}
+
 export function canDeleteTextRoomMessage(
-  message: Pick<ITextRoomMessage, 'senderId' | 'recipientId' | 'roomId'>,
+  message: TextRoomMessageAccess,
   user:
     | (Pick<IUserSafe, 'id'> &
         Partial<Pick<IUserSafe, 'isOwner' | 'permissions'>>)
@@ -29,7 +50,7 @@ export function canDeleteTextRoomMessage(
 }
 
 export function canPinTextRoomMessage(
-  target: Pick<ITextRoomMessage, 'recipientId' | 'roomId'>,
+  target: TextRoomChatTarget,
   user:
     | (Pick<IUserSafe, 'id'> &
         Partial<Pick<IUserSafe, 'isOwner' | 'permissions'>>)

@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { canDeleteTextRoomMessage, canPinTextRoomMessage } from './text-room';
+import {
+  canDeleteTextRoomMessage,
+  canPinTextRoomMessage,
+  isExactlyOneChatTarget,
+} from './text-room';
 import { EPermission } from './enums';
 
 describe('canDeleteTextRoomMessage', () => {
@@ -108,5 +112,31 @@ describe('canPinTextRoomMessage', () => {
         permissions: [EPermission.SEND_MESSAGES],
       }),
     ).toBe(false);
+  });
+});
+
+describe('isExactlyOneChatTarget', () => {
+  it.each([
+    {
+      name: 'room only',
+      value: { roomId: 1, recipientId: null },
+      expected: true,
+    },
+    {
+      name: 'dm only',
+      value: { roomId: null, recipientId: 2 },
+      expected: true,
+    },
+    { name: 'room via undefined', value: { roomId: 1 }, expected: true },
+    { name: 'dm via undefined', value: { recipientId: 2 }, expected: true },
+    { name: 'both', value: { roomId: 1, recipientId: 2 }, expected: false },
+    {
+      name: 'neither null',
+      value: { roomId: null, recipientId: null },
+      expected: false,
+    },
+    { name: 'neither omitted', value: {}, expected: false },
+  ])('$name', ({ value, expected }) => {
+    expect(isExactlyOneChatTarget(value)).toBe(expected);
   });
 });

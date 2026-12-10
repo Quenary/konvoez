@@ -290,7 +290,7 @@ describe('poster process limits', () => {
       path.join(dir, 'clip.mp4'),
       path.join(dir, 'clip.webp'),
       'video/mp4',
-      40,
+      1_000,
     );
 
     await untilSpawns(1);

@@ -7,18 +7,26 @@ import {
 } from '../const';
 import { attachmentSchema } from './attachment.schemas';
 import { messageOptionalContentSchema } from './fields.schemas';
+import { isExactlyOneChatTarget } from '../text-room';
 import { userSafeSchema } from './user.schemas';
 import { EMessageKind, ETextRoomEvent } from '../enums';
 import { apiErrorResponseSchema, type TApiErrorResponse } from '../errors';
 import { mentionSetSchema } from '../mentions';
+import type { IMessageDraft } from './message-draft.schemas';
 
 const nullableInt = z.number().int().positive().nullish();
 const nullableString = stringSchema.nullish();
 
-export const textRoomJoinSchema = z.object({
-  roomId: nullableInt,
-  recipientId: nullableInt,
-});
+const exactlyOneChatTarget = {
+  error: SCHEMA_ERROR.INVALID_CHAT_TARGET,
+} as const;
+
+export const textRoomJoinSchema = z
+  .object({
+    roomId: nullableInt,
+    recipientId: nullableInt,
+  })
+  .refine(isExactlyOneChatTarget, exactlyOneChatTarget);
 export type TTextRoomJoin = z.infer<typeof textRoomJoinSchema>;
 
 export const textRoomUserTypingSchema = z.object({
@@ -63,17 +71,19 @@ export const messageReplyToSchema = z.object({
   isDeleted: z.boolean().default(false),
 });
 
-export const messageCreateSchema = z.object({
-  recipientId: nullableInt,
-  roomId: nullableInt,
-  content: messageOptionalContentSchema.default(''),
-  replyToId: z.uuid().nullish(),
-  attachmentIds: z
-    .array(z.uuid())
-    .max(attachmentsMaxFilesHardLimit)
-    .default([]),
-  clientId: z.uuid().optional(),
-});
+export const messageCreateSchema = z
+  .object({
+    recipientId: nullableInt,
+    roomId: nullableInt,
+    content: messageOptionalContentSchema.default(''),
+    replyToId: z.uuid().nullish(),
+    attachmentIds: z
+      .array(z.uuid())
+      .max(attachmentsMaxFilesHardLimit)
+      .default([]),
+    clientId: z.uuid().optional(),
+  })
+  .refine(isExactlyOneChatTarget, exactlyOneChatTarget);
 
 export const messageEditSchema = z.object({
   content: messageOptionalContentSchema,
@@ -114,7 +124,7 @@ export const unreadCountsSchema = z.object({
   directTotal: z.number().int().nonnegative(),
 });
 
-export const messageListRequestSchema = z.object({
+const messageListRequestObject = z.object({
   beforeId: nullableString,
   afterId: nullableString,
   aroundId: nullableString.nullish(),
@@ -125,6 +135,11 @@ export const messageListRequestSchema = z.object({
   latest: z.boolean().optional(),
 });
 
+export const messageListRequestSchema = messageListRequestObject.refine(
+  isExactlyOneChatTarget,
+  exactlyOneChatTarget,
+);
+
 export const messageListResponseSchema = z.object({
   items: z.array(messageSchema),
   firstUnreadMessageId: z.uuid().nullable().default(null),
@@ -132,10 +147,12 @@ export const messageListResponseSchema = z.object({
   hasMoreAfter: z.boolean().default(false),
 });
 
-export const pinnedMessageListRequestSchema = messageListRequestSchema.extend({
-  /** One oldest pin. Used when the viewport is above every pin. */
-  oldest: z.boolean().optional(),
-});
+export const pinnedMessageListRequestSchema = messageListRequestObject
+  .extend({
+    /** One oldest pin. Used when the viewport is above every pin. */
+    oldest: z.boolean().optional(),
+  })
+  .refine(isExactlyOneChatTarget, exactlyOneChatTarget);
 
 export const pinnedMessageListResponseSchema = messageListResponseSchema.extend(
   {
@@ -153,7 +170,7 @@ export const readAllSchema = z
     roomId: nullableInt,
     recipientId: nullableInt,
   })
-  .refine((v) => (v.roomId == null) !== (v.recipientId == null), {
+  .refine(isExactlyOneChatTarget, {
     error: SCHEMA_ERROR.INVALID_CHAT_TARGET,
   });
 
@@ -245,6 +262,7 @@ export type TTextRoomEventPayloadMap = {
   [ETextRoomEvent.USER_TYPING]: TTextRoomUserTyping;
   [ETextRoomEvent.UNREAD_COUNTS_CHANGED]: ITextRoomUnreadCounts;
   [ETextRoomEvent.MESSAGES_READ]: TTextRoomMessagesRead;
+  [ETextRoomEvent.DRAFT_UPDATED]: IMessageDraft;
   [ETextRoomEvent.ERROR]: TTextRoomError;
 };
 

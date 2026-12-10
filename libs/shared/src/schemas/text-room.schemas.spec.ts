@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiErrorCode } from '../errors';
 import { SCHEMA_ERROR } from './base.schemas';
 import {
+  messageCreateSchema,
   messageListRequestSchema,
   messageListResponseSchema,
   pinnedMessageListRequestSchema,
@@ -50,6 +51,79 @@ describe('TextRoom Schemas', () => {
       expect(
         textRoomJoinSchema.safeParse({ roomId: 'invalid', recipientId: null })
           .success,
+      ).toBe(false);
+    });
+
+    it('rejects when both or neither chat targets are set', () => {
+      expect(
+        textRoomJoinSchema.safeParse({ roomId: 42, recipientId: 99 }).success,
+      ).toBe(false);
+      expect(
+        textRoomJoinSchema.safeParse({ roomId: null, recipientId: null })
+          .success,
+      ).toBe(false);
+    });
+  });
+
+  describe('messageCreateSchema', () => {
+    it('accepts room-only and recipient-only targets', () => {
+      expect(
+        messageCreateSchema.safeParse({ roomId: 1, recipientId: null }).success,
+      ).toBe(true);
+      expect(
+        messageCreateSchema.safeParse({ roomId: null, recipientId: 2 }).success,
+      ).toBe(true);
+    });
+
+    it('rejects when both or neither chat targets are set', () => {
+      expect(
+        messageCreateSchema.safeParse({ roomId: 1, recipientId: 2 }).success,
+      ).toBe(false);
+      expect(
+        messageCreateSchema.safeParse({ roomId: null, recipientId: null })
+          .success,
+      ).toBe(false);
+    });
+  });
+
+  describe('messageListRequestSchema', () => {
+    const listBase = {
+      beforeId: null,
+      afterId: null,
+      limit: 20,
+    };
+
+    it('accepts room-only and recipient-only targets', () => {
+      expect(
+        messageListRequestSchema.safeParse({
+          ...listBase,
+          roomId: 10,
+          recipientId: null,
+        }).success,
+      ).toBe(true);
+      expect(
+        messageListRequestSchema.safeParse({
+          ...listBase,
+          roomId: null,
+          recipientId: 2,
+        }).success,
+      ).toBe(true);
+    });
+
+    it('rejects when both or neither chat targets are set', () => {
+      expect(
+        messageListRequestSchema.safeParse({
+          ...listBase,
+          roomId: 10,
+          recipientId: 2,
+        }).success,
+      ).toBe(false);
+      expect(
+        messageListRequestSchema.safeParse({
+          ...listBase,
+          roomId: null,
+          recipientId: null,
+        }).success,
       ).toBe(false);
     });
   });

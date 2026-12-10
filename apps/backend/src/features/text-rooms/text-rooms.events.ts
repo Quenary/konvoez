@@ -1,4 +1,5 @@
 import type {
+  IMessageDraft,
   ITextRoomMessage,
   ITextRoomUnreadCounts,
   TMentionRecipient,
@@ -26,6 +27,7 @@ export const TextRoomsDomainEvents = {
   REACTION_ADDED: 'text-room.reaction.added',
   REACTION_REMOVED: 'text-room.reaction.removed',
   MESSAGE_NOTIFICATION_UPDATED: 'text-room.message.notification-updated',
+  DRAFT_UPDATED: 'text-room.draft.updated',
 } as const;
 
 export type TTextRoomsDomainEvent =
@@ -111,6 +113,10 @@ export type TTextRoomsDomainPayloadMap = {
   [TextRoomsDomainEvents.REACTION_ADDED]: TTextRoomReactionAddedPayload;
   [TextRoomsDomainEvents.REACTION_REMOVED]: TTextRoomReactionRemovedPayload;
   [TextRoomsDomainEvents.MESSAGE_NOTIFICATION_UPDATED]: TTextRoomMessageNotificationUpdatedPayload;
+  [TextRoomsDomainEvents.DRAFT_UPDATED]: {
+    userId: number;
+    draft: IMessageDraft;
+  };
 };
 
 export const emitTextRoomsDomainEvent =

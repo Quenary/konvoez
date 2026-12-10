@@ -4,7 +4,8 @@ import {
   attachmentsMaxVideoSide,
 } from '../const';
 import { EAttachmentKind, EAttachmentStatus } from '../enums';
-import { stringSchema } from './base.schemas';
+import { SCHEMA_ERROR, stringSchema } from './base.schemas';
+import { isExactlyOneChatTarget } from '../text-room';
 
 const videoSideHint = looseHint(
   z.coerce.number().int().min(1).max(attachmentsMaxVideoSide),
@@ -69,12 +70,7 @@ export const mediaCountsQuerySchema = z
     roomId: z.coerce.number().int().positive().optional(),
     recipientId: z.coerce.number().int().positive().optional(),
   })
-  .refine(
-    (data) =>
-      (data.roomId !== undefined && data.recipientId === undefined) ||
-      (data.roomId === undefined && data.recipientId !== undefined),
-    { message: 'Exactly one of roomId or recipientId must be provided' },
-  );
+  .refine(isExactlyOneChatTarget, { error: SCHEMA_ERROR.INVALID_CHAT_TARGET });
 export type IMediaCountsQuery = z.infer<typeof mediaCountsQuerySchema>;
 
 const normalizedKindSchema = z.preprocess(
@@ -90,12 +86,7 @@ export const mediaListQuerySchema = z
     cursor: z.uuid().optional(),
     limit: z.coerce.number().int().min(1).max(100).default(30),
   })
-  .refine(
-    (data) =>
-      (data.roomId !== undefined && data.recipientId === undefined) ||
-      (data.roomId === undefined && data.recipientId !== undefined),
-    { message: 'Exactly one of roomId or recipientId must be provided' },
-  );
+  .refine(isExactlyOneChatTarget, { error: SCHEMA_ERROR.INVALID_CHAT_TARGET });
 export type IMediaListQuery = z.infer<typeof mediaListQuerySchema>;
 
 export const mediaListResponseSchema = z.object({

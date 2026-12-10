@@ -7,6 +7,7 @@ import { createMikroOrmConfig } from '../../mikro-orm.config';
 import { loadFileSecrets } from '../utils/file-secrets.util';
 import { hmacSha256Hex, unwrapRecoveryHmacKey } from './hmac';
 import {
+  CHAT_DRAFT_PURPOSE,
   CHAT_MESSAGE_PURPOSE,
   CHAT_SEARCH_PURPOSE,
   TWO_FACTOR_RECOVERY_KEY_WRAP_PURPOSE,
@@ -21,6 +22,7 @@ type SqlRow = Record<string, unknown>;
 export type RotateCounts = {
   messages: number;
   searchTokens: number;
+  drafts: number;
   twoFactorSecrets: number;
   recoveryKey: boolean;
   vapid: boolean;
@@ -219,6 +221,7 @@ async function rewriteProtectedValues(
   dryRun: boolean,
 ): Promise<RotateCounts> {
   const messages = await rewriteMessages(em, k, oldKey, newKey, dryRun);
+  const drafts = await rewriteDrafts(em, k, oldKey, newKey, dryRun);
   const secrets = await loadSecrets(em, k, oldKey, newKey);
   const recoveryWrap = await loadRecoveryWrap(em, k, oldKey, newKey);
   if (!dryRun) {
@@ -228,6 +231,7 @@ async function rewriteProtectedValues(
   return {
     messages: messages.messages,
     searchTokens: messages.searchTokens,
+    drafts,
     twoFactorSecrets: secrets.length,
     recoveryKey: recoveryWrap !== null,
     vapid: false,
@@ -280,6 +284,56 @@ async function rewriteMessages(
       return { messages, searchTokens };
     }
     after = last.id;
+  }
+}
+
+async function rewriteDrafts(
+  em: EntityManager,
+  k: Knex,
+  oldKey: string,
+  newKey: string,
+  dryRun: boolean,
+): Promise<number> {
+  let drafts = 0;
+  let after: number | null = null;
+  for (;;) {
+    let builder = k('message_drafts')
+      .select('id', 'content')
+      .orderBy('id', 'asc')
+      .limit(MESSAGE_BATCH);
+    if (after !== null) {
+      builder = builder.where('id', '>', after);
+    }
+    const rows = await executeKnex(em, builder);
+    if (rows.length === 0) {
+      return drafts;
+    }
+    for (const row of rows) {
+      const stored = String(row['content'] ?? '');
+      if (!stored.startsWith('v1:')) {
+        throw new Error('Draft content is not a v1 secret box');
+      }
+      const plain = decryptSecretBox(oldKey, stored, CHAT_DRAFT_PURPOSE);
+      const next = encryptSecretBox(newKey, plain, CHAT_DRAFT_PURPOSE);
+      if (decryptSecretBox(newKey, next, CHAT_DRAFT_PURPOSE) !== plain) {
+        throw new Error('Rewritten draft failed verification');
+      }
+      if (!dryRun) {
+        await executeKnex(
+          em,
+          k('message_drafts')
+            .where('id', Number(row['id']))
+            .update({ content: next }),
+          'run',
+        );
+      }
+      drafts += 1;
+    }
+    const last = rows[rows.length - 1];
+    if (!last) {
+      return drafts;
+    }
+    after = Number(last['id']);
   }
 }
 

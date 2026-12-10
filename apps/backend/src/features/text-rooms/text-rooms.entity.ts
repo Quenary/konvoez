@@ -180,6 +180,58 @@ export class MessageMentionEntity extends MessageMentionEntitySchema.class {}
 
 export class PinnedMessageEntity extends PinnedMessageEntitySchema.class {}
 
+export const MessageDraftEntitySchema = defineEntity({
+  name: 'MessageDraftEntity',
+  tableName: 'message_drafts',
+  uniques: [
+    { properties: ['user', 'room'] },
+    { properties: ['user', 'recipient'] },
+  ],
+  properties: {
+    id: p.integer().primary().autoincrement(),
+    user: () =>
+      p.manyToOne(UserEntitySchema).deleteRule('cascade').fieldName('user_id'),
+    room: () =>
+      p
+        .manyToOne(RoomEntitySchema)
+        .nullable()
+        .deleteRule('cascade')
+        .fieldName('room_id'),
+    recipient: () =>
+      p
+        .manyToOne(UserEntitySchema)
+        .nullable()
+        .deleteRule('cascade')
+        .fieldName('recipient_id'),
+    /** Encrypted composer HTML (`v1:` secret box). */
+    content: p.text(),
+    updatedAt: p.datetime().fieldName('updated_at'),
+  },
+});
+
+export class MessageDraftEntity extends MessageDraftEntitySchema.class {}
+
+MessageDraftEntitySchema.setClass(MessageDraftEntity);
+
+MessageDraftEntitySchema.addHook('beforeCreate', (ev) => {
+  assertDraftTarget(ev.entity);
+});
+
+MessageDraftEntitySchema.addHook('beforeUpdate', (ev) => {
+  assertDraftTarget(ev.entity);
+});
+
+function assertDraftTarget(entity: {
+  room?: unknown;
+  recipient?: unknown;
+}): void {
+  const hasRoom = entity.room != null;
+  const hasRecipient = entity.recipient != null;
+  if (hasRoom === hasRecipient) {
+    throw new Error('Draft must target either a room or a recipient');
+  }
+}
+
 MessageEntitySchema.setClass(MessageEntity);
 MessageSearchTokenEntitySchema.setClass(MessageSearchTokenEntity);
 MessageReadEntitySchema.setClass(MessageReadEntity);

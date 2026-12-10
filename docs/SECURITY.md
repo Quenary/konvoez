@@ -41,6 +41,7 @@ Invite rules:
 ### Data protection
 
 - **Messages at rest**: text is stored as an AES-256-GCM secret box. Search tokens are HMAC-SHA256 trigrams. Both keys are derived from `MASTER_KEY` with HKDF-SHA256. Plaintext chat bodies are never stored. This protects database backups and disk dumps that are obtained without the server environment.
+- **Drafts at rest**: composer text is a separate secret box (`chat-draft`). It is not indexed for search. Plaintext drafts are never stored.
 - **Two-factor**: the TOTP secret is a secret box. The recovery-code HMAC key is wrapped with `MASTER_KEY`; rotating the master key leaves the code hashes in place.
 - **Stored files**: attachments, avatars and other uploads are not encrypted by the app. Encryption is the operator's job at the storage layer (for example LUKS or S3 server-side encryption).
 - **Voice and video**: WebRTC through the Mediasoup SFU, encrypted in transit with DTLS-SRTP.

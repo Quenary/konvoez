@@ -82,7 +82,7 @@ describe('TextRoomsGateway', () => {
     await gateway.handleJoin({ roomId: 42, recipientId: null }, clientMock);
 
     expect(clientMock.join).toHaveBeenCalledWith('42');
-    expect(clientMock.join).toHaveBeenCalledWith('100');
+    expect(clientMock.join).toHaveBeenCalledWith('user:100');
   });
 
   it('should deny handleJoin without peer and emit UNAUTHORIZED', async () => {
@@ -276,8 +276,8 @@ describe('TextRoomsGateway', () => {
 
     gateway.onMessageCreated(body);
 
-    expect(serverMock.to).toHaveBeenCalledWith('2');
-    expect(serverMock.to).toHaveBeenCalledWith('1');
+    expect(serverMock.to).toHaveBeenCalledWith('user:2');
+    expect(serverMock.to).toHaveBeenCalledWith('user:1');
     expect(serverMock.emit).toHaveBeenCalledWith(
       ETextRoomEvent.MESSAGE_CREATED,
       body,
@@ -331,8 +331,8 @@ describe('TextRoomsGateway', () => {
 
     gateway.onMessageUpdated(body);
 
-    expect(serverMock.to).toHaveBeenCalledWith('2');
-    expect(serverMock.to).toHaveBeenCalledWith('1');
+    expect(serverMock.to).toHaveBeenCalledWith('user:2');
+    expect(serverMock.to).toHaveBeenCalledWith('user:1');
     expect(serverMock.emit).toHaveBeenCalledWith(
       ETextRoomEvent.MESSAGE_EDITED,
       body,
@@ -383,8 +383,8 @@ describe('TextRoomsGateway', () => {
 
     gateway.onMessageReactionUpdated(payload);
 
-    expect(serverMock.to).toHaveBeenCalledWith('2');
-    expect(serverMock.to).toHaveBeenCalledWith('1');
+    expect(serverMock.to).toHaveBeenCalledWith('user:2');
+    expect(serverMock.to).toHaveBeenCalledWith('user:1');
     expect(serverMock.emit).toHaveBeenCalledWith(
       ETextRoomEvent.MESSAGE_REACTION_UPDATED,
       payload,
@@ -403,7 +403,7 @@ describe('TextRoomsGateway', () => {
     gateway.onMessagesRead(payload);
 
     expect(serverMock.to).toHaveBeenCalledWith('42');
-    expect(serverMock.to).toHaveBeenCalledWith('1');
+    expect(serverMock.to).toHaveBeenCalledWith('user:1');
     expect(serverMock.emit).toHaveBeenCalledWith(
       ETextRoomEvent.MESSAGES_READ,
       payload,
@@ -421,8 +421,8 @@ describe('TextRoomsGateway', () => {
 
     gateway.onMessagesRead(payload);
 
-    expect(serverMock.to).toHaveBeenCalledWith('2');
-    expect(serverMock.to).toHaveBeenCalledWith('1');
+    expect(serverMock.to).toHaveBeenCalledWith('user:2');
+    expect(serverMock.to).toHaveBeenCalledWith('user:1');
     expect(serverMock.emit).toHaveBeenCalledWith(
       ETextRoomEvent.MESSAGES_READ,
       payload,
@@ -451,7 +451,7 @@ describe('TextRoomsGateway', () => {
 
     gateway.onUnreadCountsChanged(payload);
 
-    expect(serverMock.to).toHaveBeenCalledWith('42');
+    expect(serverMock.to).toHaveBeenCalledWith('user:42');
     expect(serverMock.emit).toHaveBeenCalledWith(
       ETextRoomEvent.UNREAD_COUNTS_CHANGED,
       payload.counts,
@@ -524,8 +524,8 @@ describe('TextRoomsGateway', () => {
       } as never;
 
       gateway.onMessagePinned(directPayload);
-      expect(serverMock.to).toHaveBeenCalledWith('2');
-      expect(serverMock.to).toHaveBeenCalledWith('1');
+      expect(serverMock.to).toHaveBeenCalledWith('user:2');
+      expect(serverMock.to).toHaveBeenCalledWith('user:1');
       expect(serverMock.emit).toHaveBeenCalledWith(
         ETextRoomEvent.MESSAGE_PINNED,
         directPayload,
@@ -554,8 +554,8 @@ describe('TextRoomsGateway', () => {
         senderId: 1,
       };
       gateway.onMessageUnpinned(directPayload);
-      expect(serverMock.to).toHaveBeenCalledWith('2');
-      expect(serverMock.to).toHaveBeenCalledWith('1');
+      expect(serverMock.to).toHaveBeenCalledWith('user:2');
+      expect(serverMock.to).toHaveBeenCalledWith('user:1');
       expect(serverMock.emit).toHaveBeenCalledWith(
         ETextRoomEvent.MESSAGE_UNPINNED,
         directPayload,
@@ -582,11 +582,27 @@ describe('TextRoomsGateway', () => {
         actorId: 1,
       };
       gateway.onMessagesUnpinnedAll(directPayload);
-      expect(serverMock.to).toHaveBeenCalledWith('2');
-      expect(serverMock.to).toHaveBeenCalledWith('1');
+      expect(serverMock.to).toHaveBeenCalledWith('user:2');
+      expect(serverMock.to).toHaveBeenCalledWith('user:1');
       expect(serverMock.emit).toHaveBeenCalledWith(
         ETextRoomEvent.MESSAGES_UNPINNED_ALL,
         directPayload,
+      );
+    });
+
+    it('emits draft-updated only to the author sockets', () => {
+      const draft = {
+        roomId: 10,
+        recipientId: null,
+        content: '<p>hi</p>',
+        updatedAt: new Date('2026-12-10T00:00:00.000Z'),
+      };
+      gateway.onDraftUpdated({ userId: 7, draft });
+      expect(serverMock.to).toHaveBeenCalledWith('user:7');
+      expect(serverMock.to).not.toHaveBeenCalledWith('10');
+      expect(serverMock.emit).toHaveBeenCalledWith(
+        ETextRoomEvent.DRAFT_UPDATED,
+        draft,
       );
     });
   });

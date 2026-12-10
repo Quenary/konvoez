@@ -94,7 +94,7 @@ export class TextRoomsGateway
       } as TTextRoomPeer;
 
       this.userIdToSocketId.set(user.id, client.id);
-      client.join(user.id.toString());
+      client.join(this.userRoom(user.id));
       this.logger.debug(
         `Socket connected: socketId=${client.id}, userId=${user.id}`,
       );
@@ -161,7 +161,7 @@ export class TextRoomsGateway
     if (recipientId) {
       client.data.recipientId = recipientId;
     }
-    client.join(peer.id.toString());
+    client.join(this.userRoom(peer.id));
     this.logger.debug(
       `handleJoin: socketId=${client.id}, userId=${peer.id}, roomId=${roomId}, recipientId=${recipientId}`,
     );
@@ -203,8 +203,8 @@ export class TextRoomsGateway
         `Fan-out message created: messageId=${body.id}, recipientId=${body.recipientId}, senderId=${body.senderId}`,
       );
       let res = this.server
-        .to(body.recipientId.toString())
-        .to(body.senderId.toString());
+        .to(this.userRoom(body.recipientId))
+        .to(this.userRoom(body.senderId));
       const senderClientId = this.userIdToSocketId.get(body.senderId);
       if (senderClientId) {
         res = res.except(senderClientId);
@@ -233,8 +233,8 @@ export class TextRoomsGateway
         `Fan-out message edited: messageId=${body.id}, recipientId=${body.recipientId}, senderId=${body.senderId}`,
       );
       return this.server
-        .to(body.recipientId.toString())
-        .to(body.senderId.toString())
+        .to(this.userRoom(body.recipientId))
+        .to(this.userRoom(body.senderId))
         .emit(ETextRoomEvent.MESSAGE_EDITED, body);
     }
     this.logger.warn(
@@ -267,8 +267,8 @@ export class TextRoomsGateway
         `Fan-out message reaction updated: messageId=${body.messageId}, recipientId=${body.recipientId}, senderId=${body.senderId}`,
       );
       return this.server
-        .to(body.recipientId.toString())
-        .to(body.senderId.toString())
+        .to(this.userRoom(body.recipientId))
+        .to(this.userRoom(body.senderId))
         .emit(ETextRoomEvent.MESSAGE_REACTION_UPDATED, body);
     }
     this.logger.warn(
@@ -294,8 +294,8 @@ export class TextRoomsGateway
         `Fan-out message pinned: messageId=${message.id}, recipientId=${message.recipientId}, senderId=${message.senderId}`,
       );
       return this.server
-        .to(message.recipientId.toString())
-        .to(message.senderId.toString())
+        .to(this.userRoom(message.recipientId))
+        .to(this.userRoom(message.senderId))
         .emit(ETextRoomEvent.MESSAGE_PINNED, body);
     }
     this.logger.warn(
@@ -320,8 +320,8 @@ export class TextRoomsGateway
         `Fan-out message unpinned: messageId=${body.messageId}, recipientId=${body.recipientId}, senderId=${body.senderId}`,
       );
       return this.server
-        .to(body.recipientId.toString())
-        .to(body.senderId.toString())
+        .to(this.userRoom(body.recipientId))
+        .to(this.userRoom(body.senderId))
         .emit(ETextRoomEvent.MESSAGE_UNPINNED, body);
     }
     this.logger.warn(
@@ -346,8 +346,8 @@ export class TextRoomsGateway
         `Fan-out messages unpinned all: recipientId=${body.recipientId}, actorId=${body.actorId}`,
       );
       return this.server
-        .to(body.recipientId.toString())
-        .to(body.actorId.toString())
+        .to(this.userRoom(body.recipientId))
+        .to(this.userRoom(body.actorId))
         .emit(ETextRoomEvent.MESSAGES_UNPINNED_ALL, body);
     }
     this.logger.warn(
@@ -365,7 +365,7 @@ export class TextRoomsGateway
       );
       return this.server
         .to(String(body.roomId))
-        .to(String(body.readerId))
+        .to(this.userRoom(body.readerId))
         .emit(ETextRoomEvent.MESSAGES_READ, body);
     }
     if (body.recipientId) {
@@ -373,8 +373,8 @@ export class TextRoomsGateway
         `Fan-out messages read: readerId=${body.readerId}, recipientId=${body.recipientId}`,
       );
       return this.server
-        .to(String(body.recipientId))
-        .to(String(body.readerId))
+        .to(this.userRoom(body.recipientId))
+        .to(this.userRoom(body.readerId))
         .emit(ETextRoomEvent.MESSAGES_READ, body);
     }
     this.logger.warn(
@@ -390,8 +390,20 @@ export class TextRoomsGateway
       `Fan-out unread counts changed: userId=${payload.userId}`,
     );
     return this.server
-      .to(String(payload.userId))
+      .to(this.userRoom(payload.userId))
       .emit(ETextRoomEvent.UNREAD_COUNTS_CHANGED, payload.counts);
+  }
+
+  @OnEvent(TextRoomsDomainEvents.DRAFT_UPDATED)
+  onDraftUpdated(
+    payload: TTextRoomsDomainPayloadMap[typeof TextRoomsDomainEvents.DRAFT_UPDATED],
+  ) {
+    this.logger.debug(
+      `Fan-out draft updated: userId=${payload.userId}, roomId=${payload.draft.roomId}, recipientId=${payload.draft.recipientId}`,
+    );
+    return this.server
+      .to(this.userRoom(payload.userId))
+      .emit(ETextRoomEvent.DRAFT_UPDATED, payload.draft);
   }
 
   @OnEvent(UsersDomainEvents.USER_SESSIONS_REVOKED)
@@ -404,6 +416,10 @@ export class TextRoomsGateway
         socket.disconnect(true);
       }
     }
+  }
+
+  private userRoom(userId: number): string {
+    return `user:${userId}`;
   }
 
   private emitError(client: TSocket, exception: unknown): void {

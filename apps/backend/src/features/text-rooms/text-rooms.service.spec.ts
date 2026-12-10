@@ -27,6 +27,7 @@ import {
   MessageReadEntity,
   MessageReactionEntity,
   MessageSearchTokenEntity,
+  MessageDraftEntity,
   PinnedMessageEntity,
 } from './text-rooms.entity';
 import { UsersService } from '../users/users.service';
@@ -53,6 +54,7 @@ import {
 import { AttachmentsService } from '../attachments/attachments.service';
 import { SettingsService } from '../settings/settings.service';
 import { TextRoomsDomainEvents } from './text-rooms.events';
+import { CHAT_DRAFT_PURPOSE } from '@shared/master-key/master-key.registry';
 import { MentionsService } from './mentions.service';
 import { RoomEntity } from '../rooms/rooms.entity';
 import { ReadAllDto } from './text-rooms.dto';
@@ -70,6 +72,7 @@ describe('TextRoomsService', () => {
   let pinnedMessageRepository: jest.Mocked<
     EntityRepository<PinnedMessageEntity>
   >;
+  let draftRepository: jest.Mocked<EntityRepository<MessageDraftEntity>>;
   let usersService: jest.Mocked<UsersService>;
   let roomsFacade: jest.Mocked<RoomsFacade>;
   let secretBoxService: jest.Mocked<SecretBoxService>;
@@ -185,6 +188,12 @@ describe('TextRoomsService', () => {
       count: jest.fn().mockResolvedValue(0),
     } as unknown as jest.Mocked<EntityRepository<PinnedMessageEntity>>;
 
+    draftRepository = {
+      find: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockImplementation((data) => data),
+    } as unknown as jest.Mocked<EntityRepository<MessageDraftEntity>>;
+
     usersService = {
       findOne: jest.fn(),
       toSafeDto: jest.fn(),
@@ -248,6 +257,9 @@ describe('TextRoomsService', () => {
       if (entity === PinnedMessageEntity) {
         return pinnedMessageRepository as unknown as EntityRepository<object>;
       }
+      if (entity === MessageDraftEntity) {
+        return draftRepository as unknown as EntityRepository<object>;
+      }
       return messageRepository as unknown as EntityRepository<object>;
     });
 
@@ -257,6 +269,7 @@ describe('TextRoomsService', () => {
       messageReactionRepository,
       messageMentionRepository,
       pinnedMessageRepository,
+      draftRepository,
       usersService,
       roomsFacade,
       secretBoxService,
@@ -606,7 +619,22 @@ describe('TextRoomsService', () => {
       expect(result.id).toBe(uuidStringify(existing.id));
       expect(result.clientId).toBe(clientId);
       expect(result.attachments).toEqual([attachment]);
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(eventEmitter.emit).not.toHaveBeenCalledWith(
+        TextRoomsDomainEvents.MESSAGE_CREATED,
+        expect.anything(),
+      );
+      expect(eventEmitter.emit).toHaveBeenCalledWith(
+        TextRoomsDomainEvents.DRAFT_UPDATED,
+        expect.objectContaining({
+          userId: mockUser.id,
+          draft: expect.objectContaining({
+            roomId: 10,
+            recipientId: null,
+            content: null,
+            updatedAt: null,
+          }),
+        }),
+      );
       expect(attachmentsService.claimForMessage).not.toHaveBeenCalled();
     });
 
@@ -672,7 +700,48 @@ describe('TextRoomsService', () => {
 
       expect(result.id).toBe(uuidStringify(winner.id));
       expect(em.clear).toHaveBeenCalled();
-      expect(eventEmitter.emit).not.toHaveBeenCalled();
+      expect(eventEmitter.emit).not.toHaveBeenCalledWith(
+        TextRoomsDomainEvents.MESSAGE_CREATED,
+        expect.anything(),
+      );
+      expect(eventEmitter.emit).toHaveBeenCalledWith(
+        TextRoomsDomainEvents.DRAFT_UPDATED,
+        expect.objectContaining({
+          userId: mockUser.id,
+          draft: expect.objectContaining({ content: null, updatedAt: null }),
+        }),
+      );
+    });
+
+    it('deletes the author draft when the message is stored', async () => {
+      const draft = { id: 7 };
+      draftRepository.findOne.mockResolvedValue(draft);
+      messageRepository.create.mockReturnValue(createdMessage(10));
+
+      await service.create(mockUser, {
+        content: 'Hello',
+        roomId: 10,
+        recipientId: null,
+        attachmentIds: [],
+      });
+
+      expect(draftRepository.findOne).toHaveBeenCalledWith({
+        user: mockUser.id,
+        room: 10,
+      });
+      expect(em.remove).toHaveBeenCalledWith(draft);
+      expect(eventEmitter.emit).toHaveBeenCalledWith(
+        TextRoomsDomainEvents.DRAFT_UPDATED,
+        {
+          userId: mockUser.id,
+          draft: {
+            roomId: 10,
+            recipientId: null,
+            content: null,
+            updatedAt: null,
+          },
+        },
+      );
     });
 
     it('rejects empty text without attachments', async () => {
@@ -1503,6 +1572,11 @@ describe('TextRoomsService', () => {
         TextRoomsDomainEvents.MESSAGE_UPDATED,
         expect.anything(),
       );
+      expect(eventEmitter.emit).not.toHaveBeenCalledWith(
+        TextRoomsDomainEvents.DRAFT_UPDATED,
+        expect.anything(),
+      );
+      expect(draftRepository.findOne).not.toHaveBeenCalled();
     });
 
     it('updates old mention recipients when an edit removes or changes mentions', async () => {
@@ -3824,6 +3898,142 @@ describe('TextRoomsService', () => {
           recipientId: null,
           actorId: pinUser.id,
         },
+      );
+    });
+  });
+
+  describe('drafts', () => {
+    const updatedAt = new Date('2026-12-10T00:00:00.000Z');
+
+    it('returns only the author drafts the user can still open, decrypted', async () => {
+      secretBoxService.decrypt.mockReturnValue('hello draft');
+      draftRepository.find.mockResolvedValue([
+        {
+          content: 'v1:boxed',
+          updatedAt,
+          room: { id: 10, isPrivate: false },
+          recipient: null,
+        },
+        {
+          content: 'v1:hidden',
+          updatedAt,
+          room: { id: 11, isPrivate: true },
+          recipient: null,
+        },
+      ] as unknown as MessageDraftEntity[]);
+      roomsFacade.canAccessRoom.mockImplementation(
+        (_user, room) => (room as { id: number }).id === 10,
+      );
+
+      const drafts = await service.listDrafts(mockUser);
+
+      expect(drafts).toEqual([
+        {
+          roomId: 10,
+          recipientId: null,
+          content: 'hello draft',
+          updatedAt,
+        },
+      ]);
+      expect(drafts[0]?.content).not.toContain('v1:');
+    });
+
+    it('rejects a draft for a room the user cannot access', async () => {
+      roomsFacade.assertCanAccessRoom.mockRejectedValue(
+        AppException.forbidden(ApiErrorCode.ROOM_ACCESS_DENIED, 'denied'),
+      );
+
+      await expect(
+        service.upsertDraft(mockUser, {
+          roomId: 99,
+          recipientId: null,
+          content: '<p>secret</p>',
+          baseUpdatedAt: null,
+        }),
+      ).rejects.toBeInstanceOf(AppException);
+      expect(eventEmitter.emit).not.toHaveBeenCalledWith(
+        TextRoomsDomainEvents.DRAFT_UPDATED,
+        expect.anything(),
+      );
+    });
+
+    it('stores a draft and emits it only for the author', async () => {
+      draftRepository.findOne.mockResolvedValue(null);
+      const saved = await service.upsertDraft(mockUser, {
+        roomId: null,
+        recipientId: 2,
+        content: '<p>later</p>',
+        baseUpdatedAt: null,
+      });
+
+      expect(saved.content).toBe('<p>later</p>');
+      expect(saved.content).not.toBe('v1:boxed');
+      expect(secretBoxService.encrypt).toHaveBeenCalledWith(
+        '<p>later</p>',
+        CHAT_DRAFT_PURPOSE,
+      );
+      expect(eventEmitter.emit).toHaveBeenCalledWith(
+        TextRoomsDomainEvents.DRAFT_UPDATED,
+        {
+          userId: mockUser.id,
+          draft: saved,
+        },
+      );
+    });
+
+    it('clears a draft when the text is empty', async () => {
+      draftRepository.findOne.mockResolvedValue({
+        content: 'v1:boxed',
+        updatedAt,
+      } as MessageDraftEntity);
+
+      const cleared = await service.upsertDraft(mockUser, {
+        roomId: 10,
+        recipientId: null,
+        content: '<p></p>',
+        baseUpdatedAt: updatedAt,
+      });
+
+      expect(cleared).toEqual({
+        roomId: 10,
+        recipientId: null,
+        content: null,
+        updatedAt: null,
+      });
+      expect(em.remove).toHaveBeenCalled();
+      expect(secretBoxService.encrypt).not.toHaveBeenCalled();
+      expect(eventEmitter.emit).toHaveBeenCalledWith(
+        TextRoomsDomainEvents.DRAFT_UPDATED,
+        { userId: mockUser.id, draft: cleared },
+      );
+    });
+
+    it('returns the current draft when baseUpdatedAt is stale', async () => {
+      secretBoxService.decrypt.mockReturnValue('server copy');
+      draftRepository.findOne.mockResolvedValue({
+        content: 'v1:boxed',
+        updatedAt,
+      } as MessageDraftEntity);
+
+      await expect(
+        service.upsertDraft(mockUser, {
+          roomId: 10,
+          recipientId: null,
+          content: '<p>stale</p>',
+          baseUpdatedAt: null,
+        }),
+      ).rejects.toMatchObject({
+        code: ApiErrorCode.DRAFT_CONFLICT,
+        draft: {
+          roomId: 10,
+          recipientId: null,
+          content: 'server copy',
+          updatedAt,
+        },
+      });
+      expect(eventEmitter.emit).not.toHaveBeenCalledWith(
+        TextRoomsDomainEvents.DRAFT_UPDATED,
+        expect.anything(),
       );
     });
   });

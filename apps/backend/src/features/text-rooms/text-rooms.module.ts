@@ -10,6 +10,7 @@ import {
   MessageReactionEntity,
   MessageSearchTokenEntity,
   PinnedMessageEntity,
+  MessageDraftEntity,
 } from './text-rooms.entity';
 import { AttachmentsModule } from '../attachments/attachments.module';
 import { SettingsModule } from '../settings/settings.module';
@@ -24,6 +25,7 @@ import { MentionsService } from './mentions.service';
       MessageReactionEntity,
       MessageSearchTokenEntity,
       PinnedMessageEntity,
+      MessageDraftEntity,
     ]),
     AttachmentsModule,
     SettingsModule,

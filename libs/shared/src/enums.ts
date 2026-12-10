@@ -92,6 +92,7 @@ export enum ETextRoomEvent {
   USER_TYPING = 'user-typing',
   UNREAD_COUNTS_CHANGED = 'unread-counts-changed',
   MESSAGES_READ = 'messages-read',
+  DRAFT_UPDATED = 'draft-updated',
   ERROR = 'error',
 }
 

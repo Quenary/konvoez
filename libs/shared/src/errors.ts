@@ -1,4 +1,5 @@
 import * as z from 'zod';
+import { messageDraftSchema } from './schemas/message-draft.schemas';
 
 export enum ApiErrorCode {
   // Generic
@@ -70,6 +71,7 @@ export enum ApiErrorCode {
   REPLY_TARGET_FOREIGN = 'REPLY_TARGET_FOREIGN',
   PINNED_MESSAGES_LIMIT_REACHED = 'PINNED_MESSAGES_LIMIT_REACHED',
   MESSAGE_SERVICE_ACTION_FORBIDDEN = 'MESSAGE_SERVICE_ACTION_FORBIDDEN',
+  DRAFT_CONFLICT = 'DRAFT_CONFLICT',
 
   // Attachments
   ATTACHMENTS_DISABLED = 'ATTACHMENTS_DISABLED',
@@ -114,6 +116,11 @@ export const apiErrorResponseSchema = z.object({
   params: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
   fields: z.array(apiErrorFieldSchema).optional(),
   attachmentIds: z.array(z.string()).optional(),
+  // Winning message draft on DRAFT_CONFLICT, or null when that draft was cleared.
+  // The losing client stores this version and retries its own text with the server
+  // updatedAt. The socket event can arrive later or not at all, so the 409 body is
+  // the synchronous copy and no follow-up GET is required.
+  draft: messageDraftSchema.nullable().optional(),
 });
 export type TApiErrorResponse = z.infer<typeof apiErrorResponseSchema>;
 

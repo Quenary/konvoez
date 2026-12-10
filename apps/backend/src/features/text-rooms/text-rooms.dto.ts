@@ -15,6 +15,8 @@ import {
   textRoomJoinSchema,
   unpinAllSchema,
   unreadCountsSchema,
+  messageDraftSchema,
+  messageDraftUpsertSchema,
 } from '@konvoez/shared';
 
 export class TextRoomJoinDto extends createZodDto(textRoomJoinSchema) {}
@@ -59,4 +61,10 @@ export class UnpinAllDto extends createZodDto(unpinAllSchema) {}
 
 export class PinMessageResponseDto extends createZodDto(
   pinMessageResponseSchema,
+) {}
+
+export class MessageDraftDto extends createZodDto(messageDraftSchema) {}
+
+export class UpsertMessageDraftDto extends createZodDto(
+  messageDraftUpsertSchema,
 ) {}
