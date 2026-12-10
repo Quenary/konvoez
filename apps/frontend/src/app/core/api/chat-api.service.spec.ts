@@ -55,7 +55,7 @@ describe('ChatApiService', () => {
     await firstValueFrom(TestBed.inject(ChatApiService).readAll(body));
 
     expect(post).toHaveBeenCalledWith(
-      expect.stringContaining('/text-rooms/read-all'),
+      expect.stringContaining('/chat/read-all'),
       body,
       { withCredentials: true },
     );
@@ -97,7 +97,7 @@ describe('ChatApiService', () => {
     );
 
     expect(post).toHaveBeenCalledWith(
-      expect.stringContaining('/text-rooms/list-pinned'),
+      expect.stringContaining('/chat/list-pinned'),
       body,
     );
     expect(res.total).toBe(1);
@@ -140,20 +140,19 @@ describe('ChatApiService', () => {
     expect(pinRes.message.pinnedAt).toBeInstanceOf(Date);
     expect(pinRes.serviceMessage?.createdAt).toBeInstanceOf(Date);
     expect(put).toHaveBeenCalledWith(
-      expect.stringContaining('/text-rooms/m1/pin'),
+      expect.stringContaining('/chat/m1/pin'),
       {},
       { withCredentials: true },
     );
 
     await firstValueFrom(api.unpin('m1'));
-    expect(del).toHaveBeenCalledWith(
-      expect.stringContaining('/text-rooms/m1/pin'),
-      { withCredentials: true },
-    );
+    expect(del).toHaveBeenCalledWith(expect.stringContaining('/chat/m1/pin'), {
+      withCredentials: true,
+    });
 
     await firstValueFrom(api.unpinAll({ roomId: 10, recipientId: null }));
     expect(post).toHaveBeenCalledWith(
-      expect.stringContaining('/text-rooms/unpin-all'),
+      expect.stringContaining('/chat/unpin-all'),
       { roomId: 10, recipientId: null },
       { withCredentials: true },
     );

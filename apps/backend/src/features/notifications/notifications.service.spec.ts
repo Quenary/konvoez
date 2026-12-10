@@ -42,7 +42,7 @@ import {
 } from '@konvoez/shared';
 import { EVENT_LISTENER_METADATA } from '@nestjs/event-emitter/dist/constants';
 import { NotificationsDomainEvents } from './notifications.events';
-import { TextRoomsDomainEvents } from '../text-rooms/text-rooms.events';
+import { ChatDomainEvents } from '../chat/chat.events';
 import { VoiceRoomsDomainEvents } from '../voice-rooms/voice-rooms.events';
 import { GetUserSafeDto } from '../users/users.dto';
 import {
@@ -547,7 +547,7 @@ describe('NotificationsService', () => {
         NotificationsService.prototype.onDirectMessageNotification,
       );
       const events = metadata.map((m: { event: string }) => m.event);
-      expect(events).toContain(TextRoomsDomainEvents.DIRECT_MESSAGE_CREATED);
+      expect(events).toContain(ChatDomainEvents.DIRECT_MESSAGE_CREATED);
     });
 
     it('should delegate to sendDirectMessageNotification with payload data', async () => {
@@ -715,11 +715,11 @@ describe('NotificationsService', () => {
           roomId: 10,
           messageId: 'msg-1',
           senderId: 1,
-          url: '/text-room/10?message=msg-1',
+          url: '/chat/10?message=msg-1',
           onActionClick: {
             default: {
               operation: 'focusLastFocusedOrOpen',
-              url: '/text-room/10?message=msg-1',
+              url: '/chat/10?message=msg-1',
             },
           },
         },
@@ -794,7 +794,7 @@ describe('NotificationsService', () => {
         NotificationsService.prototype.onMentionNotification,
       );
       const events = metadata.map((m: { event: string }) => m.event);
-      expect(events).toContain(TextRoomsDomainEvents.MENTION_CREATED);
+      expect(events).toContain(ChatDomainEvents.MENTION_CREATED);
     });
 
     it('should delegate to sendMentionNotification with payload data', async () => {
@@ -1150,7 +1150,7 @@ describe('NotificationsService', () => {
             type: 'reply',
             messageId: 'msg-1',
             roomId: 10,
-            url: '/text-room/10?message=msg-1',
+            url: '/chat/10?message=msg-1',
           }),
         }),
       );
@@ -1291,7 +1291,7 @@ describe('NotificationsService', () => {
             type: 'reaction',
             messageId: 'msg-1',
             roomId: 10,
-            url: '/text-room/10?message=msg-1',
+            url: '/chat/10?message=msg-1',
           }),
         }),
       );

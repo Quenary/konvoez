@@ -30,12 +30,12 @@ export function resolveNotificationUrl(
       data.type === 'reaction') &&
     isPositiveInt(data.roomId)
       ? data.messageId
-        ? `/text-room/${data.roomId}?message=${data.messageId}`
-        : `/text-room/${data.roomId}`
+        ? `/chat/${data.roomId}?message=${data.messageId}`
+        : `/chat/${data.roomId}`
       : null) ||
     (isPositiveInt(data.senderId) ? `/direct/${data.senderId}` : null) ||
     (isPositiveInt(data.callerId) ? `/direct/${data.callerId}` : null) ||
-    (isPositiveInt(data.roomId) ? `/text-room/${data.roomId}` : null) ||
+    (isPositiveInt(data.roomId) ? `/chat/${data.roomId}` : null) ||
     (data.type === 'direct-message' && isPositiveInt(data.recipientId)
       ? `/direct/${data.recipientId}`
       : null);

@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ApiErrorCode,
   apiErrorResponseSchema,
-  ETextRoomEvent,
+  EChatEvent,
   IMessageDraft,
   isEmptyMessageHtml,
   messageDraftSchema,
@@ -12,7 +12,7 @@ import {
 import { ChatApiService } from '@core/api/chat-api.service';
 import { AppResumeService } from '@core/services/app-resume.service';
 import { ErrorNotificationService } from '@core/services/error-notification.service';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { patchState, signalStore, withHooks, withMethods } from '@ngrx/signals';
 import {
   removeEntity,
@@ -168,7 +168,7 @@ export const MessageDraftsStore = signalStore(
   withHooks({
     onInit(store) {
       const appResumeService = inject(AppResumeService);
-      const socket = inject(TextRoomSocketToken);
+      const socket = inject(ChatSocketToken);
       const destroyRef = inject(DestroyRef);
 
       const onConnect = (): void => {
@@ -181,10 +181,10 @@ export const MessageDraftsStore = signalStore(
         }
       };
       socket.on('connect', onConnect);
-      socket.on(ETextRoomEvent.DRAFT_UPDATED, onDraftUpdated);
+      socket.on(EChatEvent.DRAFT_UPDATED, onDraftUpdated);
       destroyRef.onDestroy(() => {
         socket.off('connect', onConnect);
-        socket.off(ETextRoomEvent.DRAFT_UPDATED, onDraftUpdated);
+        socket.off(EChatEvent.DRAFT_UPDATED, onDraftUpdated);
       });
 
       appResumeService.resume$

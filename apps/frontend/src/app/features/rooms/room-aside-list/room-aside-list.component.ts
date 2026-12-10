@@ -150,7 +150,7 @@ export class RoomAsideListComponent {
     }));
   });
 
-  protected readonly isTextRoomDrag = (drag: CdkDrag): boolean => {
+  protected readonly isChatRoomDrag = (drag: CdkDrag): boolean => {
     const data = drag.data as { type?: ERoomType; canMove?: boolean } | null;
     return Boolean(
       data && data.type === ERoomType.TEXT && !('canMove' in data),
@@ -204,7 +204,7 @@ export class RoomAsideListComponent {
     this.openPeerDialog(peer);
   }
 
-  protected onTextRoomDropped(event: CdkDragDrop<unknown>): void {
+  protected onChatRoomDropped(event: CdkDragDrop<unknown>): void {
     if (event.previousContainer !== event.container) return;
     if (event.previousIndex === event.currentIndex) return;
     this.roomManageService.reorderRooms(

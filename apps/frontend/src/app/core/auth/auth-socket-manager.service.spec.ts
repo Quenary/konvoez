@@ -14,7 +14,7 @@ import { selectIsAuthorized } from '@core/auth/auth.selectors';
 import { DesktopBridgeService } from '@core/desktop/desktop-bridge.service';
 import { EntitySyncSocketToken } from '@core/tokens/entity-sync-socket.token';
 import { NotificationsSocketToken } from '@core/tokens/notifications-socket.token';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { VoiceRoomSocketToken } from '@core/tokens/voice-room-socket.token';
 import { AuthApiService } from '@core/api/auth-api.service';
 import { delay, of, Subject, throwError } from 'rxjs';
@@ -77,7 +77,7 @@ describe('AuthSocketManager', () => {
         TokenRefreshService,
         { provide: AuthApiService, useValue: authApi },
         { provide: VoiceRoomSocketToken, useValue: voice },
-        { provide: TextRoomSocketToken, useValue: text },
+        { provide: ChatSocketToken, useValue: text },
         { provide: EntitySyncSocketToken, useValue: sync },
         { provide: NotificationsSocketToken, useValue: notifications },
         { provide: DesktopBridgeService, useValue: { isDesktop: true } },
@@ -112,7 +112,7 @@ describe('AuthSocketManager', () => {
           }),
           AuthSocketManager,
           { provide: VoiceRoomSocketToken, useValue: voice },
-          { provide: TextRoomSocketToken, useValue: text },
+          { provide: ChatSocketToken, useValue: text },
           { provide: EntitySyncSocketToken, useValue: sync },
           { provide: NotificationsSocketToken, useValue: notifications },
           TokenRefreshService,

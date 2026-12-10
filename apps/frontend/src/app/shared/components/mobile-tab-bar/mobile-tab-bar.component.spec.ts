@@ -47,7 +47,7 @@ describe('MobileTabBarComponent', () => {
         },
         provideRouter([
           { path: 'direct', children: [{ path: ':id', children: [] }] },
-          { path: 'text-room', children: [{ path: ':id', children: [] }] },
+          { path: 'chat', children: [{ path: ':id', children: [] }] },
           { path: 'voice-room', children: [{ path: ':id', children: [] }] },
           { path: 'settings', children: [{ path: ':section', children: [] }] },
         ]),
@@ -147,20 +147,15 @@ describe('MobileTabBarComponent', () => {
       (link: HTMLAnchorElement) => link.getAttribute('href'),
     );
 
-    expect(hrefs).toEqual([
-      '/direct',
-      '/text-room',
-      '/voice-room',
-      '/settings',
-    ]);
+    expect(hrefs).toEqual(['/direct', '/chat', '/voice-room', '/settings']);
   });
 
   it.each([
     ['/direct', 1],
     ['/direct/123', 1],
     ['/direct?tab=1', 1],
-    ['/text-room', 2],
-    ['/text-room/45', 2],
+    ['/chat', 2],
+    ['/chat/45', 2],
     ['/voice-room', 3],
     ['/voice-room/99', 3],
     ['/settings', 4],
@@ -181,7 +176,7 @@ describe('MobileTabBarComponent', () => {
     mockRooms.set({ 1: 2, 2: 3 });
 
     expect(component['directUnreadCount']()).toBe(5);
-    expect(component['textRoomsUnreadCount']()).toBe(5);
+    expect(component['chatRoomsUnreadCount']()).toBe(5);
   });
 
   it('computes isSessionActive true when voice session or direct call is active', () => {

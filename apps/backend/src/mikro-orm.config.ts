@@ -15,7 +15,7 @@ import {
   MessageSearchTokenEntitySchema,
   PinnedMessageEntitySchema,
   MessageDraftEntitySchema,
-} from './features/text-rooms/text-rooms.entity';
+} from './features/chat/chat.entity';
 import { InviteEntitySchema } from './features/invites/invites.entity';
 import {
   PushSubscriptionEntitySchema,

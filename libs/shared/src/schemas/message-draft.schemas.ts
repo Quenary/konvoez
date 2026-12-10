@@ -1,7 +1,7 @@
 import * as z from 'zod';
 import { SCHEMA_ERROR } from './base.schemas';
 import { messageOptionalContentSchema } from './fields.schemas';
-import { isExactlyOneChatTarget } from '../text-room';
+import { isExactlyOneChatTarget } from '../chat';
 
 const nullableInt = z.number().int().positive().nullish();
 

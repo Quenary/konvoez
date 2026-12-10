@@ -8,7 +8,7 @@ import { AppResumeService } from '@core/services/app-resume.service';
 import { DesktopBridgeService } from '@core/desktop/desktop-bridge.service';
 import { EntitySyncSocketToken } from '@core/tokens/entity-sync-socket.token';
 import { NotificationsSocketToken } from '@core/tokens/notifications-socket.token';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { VoiceRoomSocketToken } from '@core/tokens/voice-room-socket.token';
 import { selectIsAuthorized } from './auth.selectors';
 import { TokenRefreshService } from './token-refresh.service';
@@ -31,7 +31,7 @@ export class AuthSocketManager {
   private readonly store = inject(Store);
   private readonly tokenRefreshService = inject(TokenRefreshService);
   private readonly voiceRoomSocket = inject(VoiceRoomSocketToken);
-  private readonly textRoomSocket = inject(TextRoomSocketToken);
+  private readonly chatSocket = inject(ChatSocketToken);
   private readonly entitySyncSocket = inject(EntitySyncSocketToken);
   private readonly notificationsSocket = inject(NotificationsSocketToken);
   private readonly desktopBridgeService = inject(DesktopBridgeService);
@@ -54,7 +54,7 @@ export class AuthSocketManager {
         handlersBound: false,
       },
       {
-        socket: this.textRoomSocket,
+        socket: this.chatSocket,
         enabled: true,
         attempt: 0,
         handlersBound: false,

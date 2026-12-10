@@ -9,7 +9,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslateService } from '@ngx-translate/core';
 import { TuiHint } from '@taiga-ui/core';
-import { ITextRoomReactionGroup } from '@konvoez/shared';
+import { IChatReactionGroup } from '@konvoez/shared';
 import { UsersStore } from '@core/stores/users.store';
 
 export interface IReactionViewModel {
@@ -32,7 +32,7 @@ export class ChatMessageReactionsComponent {
   private readonly translateService = inject(TranslateService);
 
   // 2. Other fields from public to private
-  public readonly reactions = input<ITextRoomReactionGroup[]>([]);
+  public readonly reactions = input<IChatReactionGroup[]>([]);
   public readonly currentUserId = input<number | null>(null);
 
   public readonly react = output<string>();

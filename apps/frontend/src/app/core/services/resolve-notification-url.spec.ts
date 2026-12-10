@@ -53,7 +53,7 @@ describe('resolveNotificationUrl', () => {
     const url = resolveNotificationUrl({
       roomId: 3,
     });
-    expect(url).toBe('/text-room/3');
+    expect(url).toBe('/chat/3');
   });
 
   it('falls back to mention room and message url when type is mention, reply or reaction', () => {
@@ -62,9 +62,7 @@ describe('resolveNotificationUrl', () => {
       roomId: 10,
       messageId: '00000000-0000-7000-8000-000000000001',
     });
-    expect(url).toBe(
-      '/text-room/10?message=00000000-0000-7000-8000-000000000001',
-    );
+    expect(url).toBe('/chat/10?message=00000000-0000-7000-8000-000000000001');
 
     const replyUrl = resolveNotificationUrl({
       type: 'reply',
@@ -72,7 +70,7 @@ describe('resolveNotificationUrl', () => {
       messageId: '00000000-0000-7000-8000-000000000001',
     });
     expect(replyUrl).toBe(
-      '/text-room/10?message=00000000-0000-7000-8000-000000000001',
+      '/chat/10?message=00000000-0000-7000-8000-000000000001',
     );
 
     const reactionUrl = resolveNotificationUrl({
@@ -81,14 +79,14 @@ describe('resolveNotificationUrl', () => {
       messageId: '00000000-0000-7000-8000-000000000001',
     });
     expect(reactionUrl).toBe(
-      '/text-room/10?message=00000000-0000-7000-8000-000000000001',
+      '/chat/10?message=00000000-0000-7000-8000-000000000001',
     );
 
     const urlWithoutMsg = resolveNotificationUrl({
       type: 'mention',
       roomId: 10,
     });
-    expect(urlWithoutMsg).toBe('/text-room/10');
+    expect(urlWithoutMsg).toBe('/chat/10');
   });
 
   it('falls back to recipientId for direct-message if senderId is absent', () => {

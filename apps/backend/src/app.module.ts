@@ -11,7 +11,7 @@ import { UserManagementModule } from './features/user-management/user-management
 import { AuthModule } from './features/auth/auth.module';
 import { SharedModule } from './shared/shared.module';
 import { VoiceRoomsModule } from './features/voice-rooms/voice-rooms.module';
-import { TextRoomsModule } from './features/text-rooms/text-rooms.module';
+import { ChatModule } from './features/chat/chat.module';
 import { SettingsModule } from './features/settings/settings.module';
 import { PublicModule } from './features/public/public.module';
 import { InvitesModule } from './features/invites/invites.module';
@@ -43,7 +43,7 @@ import { createMikroOrmConfig } from './mikro-orm.config';
     ProfileModule,
     UserManagementModule,
     SharedModule,
-    TextRoomsModule,
+    ChatModule,
     SettingsModule,
     PublicModule,
     InvitesModule,

@@ -29,7 +29,7 @@ describe('VoiceRoomsComponent', () => {
   };
 
   const mockRoomsStore = {
-    textRooms: signal([]),
+    chatRooms: signal([]),
     voiceRooms: signal([]),
     loadAll: vi.fn(),
   };

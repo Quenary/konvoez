@@ -78,7 +78,7 @@ describe('ReconnectingComponent', () => {
   };
 
   it('stores the user and returns to the requested route when me succeeds', async () => {
-    await setup('/text-room/5');
+    await setup('/chat/5');
     vi.useFakeTimers();
     create();
 
@@ -87,7 +87,7 @@ describe('ReconnectingComponent', () => {
 
     expect(auth().user).toEqual(user);
     expect(auth().unreachable).toBe(false);
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/text-room/5', {
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/chat/5', {
       replaceUrl: true,
     });
     expect(
@@ -96,7 +96,7 @@ describe('ReconnectingComponent', () => {
   });
 
   it('opens auth when the server rejects the session', async () => {
-    await setup('/text-room/5', () =>
+    await setup('/chat/5', () =>
       throwError(() => new HttpErrorResponse({ status: 401 })),
     );
     store.dispatch(AuthActions.serverUnreachable());
@@ -113,7 +113,7 @@ describe('ReconnectingComponent', () => {
   });
 
   it('stays on the screen and polls again while the server is unreachable', async () => {
-    await setup('/text-room/5', () =>
+    await setup('/chat/5', () =>
       throwError(() => new HttpErrorResponse({ status: 0 })),
     );
     vi.useFakeTimers();

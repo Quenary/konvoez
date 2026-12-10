@@ -6,7 +6,7 @@ How traffic reaches Konvoez, and how to configure routers, reverse proxies and D
 
 Konvoez uses two independent channels:
 
-1. **Signaling and API (TCP)**: HTTP REST (`/api/v1/...`) and Socket.IO WebSockets (`/ws/v1/text`, `/ws/v1/voice`). They go through the reverse proxy.
+1. **Signaling and API (TCP)**: HTTP REST (`/api/v1/...`) and Socket.IO WebSockets (`/ws/v1/chat`, `/ws/v1/voice`). They go through the reverse proxy. `/api/v1/text-rooms` and `/ws/v1/text` stay as aliases until the next release, for PWAs that have not updated.
 2. **Media (UDP, TCP fallback)**: WebRTC audio and video handled by the Mediasoup SFU. Media goes **directly** to the Docker host on ports `40000-40100`.
 
 ```mermaid

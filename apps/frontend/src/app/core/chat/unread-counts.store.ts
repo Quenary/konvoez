@@ -1,16 +1,16 @@
 import { socketReconnected$ } from '@shared/functions/socket-reconnected.function';
 import { computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import {
   selectCurrentUser,
   selectIsAuthorized,
 } from '@core/auth/auth.selectors';
 import {
-  ETextRoomEvent,
+  EChatEvent,
   isMessageMentioningUser,
-  ITextRoomMessage,
-  ITextRoomUnreadCounts,
+  IChatMessage,
+  IChatUnreadCounts,
   IUserSafe,
 } from '@konvoez/shared';
 import {
@@ -77,7 +77,7 @@ export const UnreadCountsStore = signalStore(
       rooms,
       roomMentions,
       direct,
-    }: ITextRoomUnreadCounts): void => {
+    }: IChatUnreadCounts): void => {
       patchState(store, {
         rooms: parseCountMap(rooms),
         roomMentions: parseCountMap(roomMentions ?? {}),
@@ -143,7 +143,7 @@ export const UnreadCountsStore = signalStore(
       },
 
       handleNewMessage(
-        message: ITextRoomMessage,
+        message: IChatMessage,
         currentUser: Pick<IUserSafe, 'id' | 'roles'> | number,
       ): void {
         const userObj =
@@ -200,7 +200,7 @@ export const UnreadCountsStore = signalStore(
   withHooks({
     onInit(store) {
       const ngrxStore = inject(Store);
-      const socket = inject(TextRoomSocketToken);
+      const socket = inject(ChatSocketToken);
       const currentUser = ngrxStore.selectSignal(selectCurrentUser);
       const emitter = socket as never;
 
@@ -230,7 +230,7 @@ export const UnreadCountsStore = signalStore(
           }
         });
 
-      fromEvent<ITextRoomMessage>(emitter, ETextRoomEvent.MESSAGE_CREATED)
+      fromEvent<IChatMessage>(emitter, EChatEvent.MESSAGE_CREATED)
         .pipe(takeUntilDestroyed())
         .subscribe((message) => {
           const me = currentUser();
@@ -240,10 +240,7 @@ export const UnreadCountsStore = signalStore(
           store.handleNewMessage(message, me);
         });
 
-      fromEvent<ITextRoomUnreadCounts>(
-        emitter,
-        ETextRoomEvent.UNREAD_COUNTS_CHANGED,
-      )
+      fromEvent<IChatUnreadCounts>(emitter, EChatEvent.UNREAD_COUNTS_CHANGED)
         .pipe(takeUntilDestroyed())
         .subscribe((counts) => {
           store.applyCounts(counts);

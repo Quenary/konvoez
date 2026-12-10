@@ -23,7 +23,7 @@ import { ApiErrorCode } from '@konvoez/shared';
 import { UsersService } from './users.service';
 import { UserEntity } from './users.entity';
 import { HashService } from '@shared/services/hash.service';
-import { MessageEntity } from '../text-rooms/text-rooms.entity';
+import { MessageEntity } from '../chat/chat.entity';
 import {
   USER_AVATARS_BUCKET,
   type FileService,

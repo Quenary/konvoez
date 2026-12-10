@@ -79,7 +79,7 @@ export enum EMessageKind {
   MESSAGE_PINNED = 'MESSAGE_PINNED',
 }
 
-export enum ETextRoomEvent {
+export enum EChatEvent {
   JOIN = 'join',
   LEAVE = 'leave',
   MESSAGE_CREATED = 'message-created',

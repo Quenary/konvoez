@@ -40,7 +40,7 @@ describe('RoomListComponent', () => {
     pendingEmail: null,
   };
 
-  const textRoom: IRoom = {
+  const chatRoom: IRoom = {
     id: 10,
     name: 'general',
     type: ERoomType.TEXT,
@@ -86,7 +86,7 @@ describe('RoomListComponent', () => {
   const lobby = signal<Record<number, Record<number, TVoiceRoomPeerUser>>>({});
 
   const mockRoomsStore = {
-    textRooms: signal([textRoom]),
+    chatRooms: signal([chatRoom]),
     voiceRooms: signal([voiceRoom]),
     loadAll: vi.fn(),
   };
@@ -152,14 +152,14 @@ describe('RoomListComponent', () => {
   });
 
   it('exposes text rooms when type is TEXT', () => {
-    expect(component['roomView'].textRooms()).toEqual([textRoom]);
+    expect(component['roomView'].chatRooms()).toEqual([chatRoom]);
   });
 
   it('selects a room on click', () => {
     const item: HTMLElement =
       fixture.nativeElement.querySelector('app-list-item');
     item.click();
-    expect(mockRoomNavigationService.selectRoom).toHaveBeenCalledWith(textRoom);
+    expect(mockRoomNavigationService.selectRoom).toHaveBeenCalledWith(chatRoom);
   });
 
   it.each([

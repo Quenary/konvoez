@@ -5,7 +5,7 @@ import {
 } from '../const';
 import { EAttachmentKind, EAttachmentStatus } from '../enums';
 import { SCHEMA_ERROR, stringSchema } from './base.schemas';
-import { isExactlyOneChatTarget } from '../text-room';
+import { isExactlyOneChatTarget } from '../chat';
 
 const videoSideHint = looseHint(
   z.coerce.number().int().min(1).max(attachmentsMaxVideoSide),

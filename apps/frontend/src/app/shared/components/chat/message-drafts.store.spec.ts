@@ -5,10 +5,10 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ApiErrorCode, ETextRoomEvent } from '@konvoez/shared';
+import { ApiErrorCode, EChatEvent } from '@konvoez/shared';
 import { AppResumeService } from '@core/services/app-resume.service';
 import { ErrorNotificationService } from '@core/services/error-notification.service';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { firstValueFrom, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DraftConflictError, MessageDraftsStore } from './message-drafts.store';
@@ -33,7 +33,7 @@ describe('MessageDraftsStore', () => {
           provide: ErrorNotificationService,
           useValue: { showRequestError },
         },
-        { provide: TextRoomSocketToken, useValue: socket },
+        { provide: ChatSocketToken, useValue: socket },
       ],
     });
     store = TestBed.inject(MessageDraftsStore);
@@ -47,7 +47,7 @@ describe('MessageDraftsStore', () => {
 
   it('loads drafts when the text socket connects', () => {
     socket.emit('connect');
-    const request = http.expectOne('/api/v1/text-rooms/drafts');
+    const request = http.expectOne('/api/v1/chat/drafts');
     request.flush([
       {
         roomId: 3,
@@ -60,13 +60,13 @@ describe('MessageDraftsStore', () => {
   });
 
   it('keeps a newer draft when an older socket event arrives', () => {
-    socket.emit(ETextRoomEvent.DRAFT_UPDATED, {
+    socket.emit(EChatEvent.DRAFT_UPDATED, {
       roomId: 3,
       recipientId: null,
       content: '<p>new</p>',
       updatedAt: '2026-12-10T03:00:00.000Z',
     });
-    socket.emit(ETextRoomEvent.DRAFT_UPDATED, {
+    socket.emit(EChatEvent.DRAFT_UPDATED, {
       roomId: 3,
       recipientId: null,
       content: '<p>old</p>',
@@ -76,14 +76,14 @@ describe('MessageDraftsStore', () => {
   });
 
   it('drops a draft when another device clears it', () => {
-    socket.emit(ETextRoomEvent.DRAFT_UPDATED, {
+    socket.emit(EChatEvent.DRAFT_UPDATED, {
       roomId: 3,
       recipientId: null,
       content: '<p>one</p>',
       updatedAt: '2026-12-10T00:00:00.000Z',
     });
     expect(store.draft('room:3')?.content).toBe('<p>one</p>');
-    socket.emit(ETextRoomEvent.DRAFT_UPDATED, {
+    socket.emit(EChatEvent.DRAFT_UPDATED, {
       roomId: 3,
       recipientId: null,
       content: null,
@@ -95,7 +95,7 @@ describe('MessageDraftsStore', () => {
   it('keeps the server draft when a save loses the race', async () => {
     const updatedAt = new Date('2026-12-10T01:00:00.000Z');
     const result = firstValueFrom(store.save('dm:8', '<p>old</p>', null));
-    const request = http.expectOne('/api/v1/text-rooms/drafts');
+    const request = http.expectOne('/api/v1/chat/drafts');
     request.flush(
       {
         code: ApiErrorCode.DRAFT_CONFLICT,
@@ -114,14 +114,14 @@ describe('MessageDraftsStore', () => {
   });
 
   it('does not treat an unreadable conflict as a cleared draft', async () => {
-    socket.emit(ETextRoomEvent.DRAFT_UPDATED, {
+    socket.emit(EChatEvent.DRAFT_UPDATED, {
       roomId: 3,
       recipientId: null,
       content: '<p>mine</p>',
       updatedAt: '2026-12-10T00:00:00.000Z',
     });
     const result = firstValueFrom(store.save('room:3', '<p>next</p>', null));
-    const request = http.expectOne('/api/v1/text-rooms/drafts');
+    const request = http.expectOne('/api/v1/chat/drafts');
     request.flush(
       {
         code: ApiErrorCode.DRAFT_CONFLICT,
@@ -140,11 +140,11 @@ describe('MessageDraftsStore', () => {
     store.reload();
     const put = http.expectOne(
       (request) =>
-        request.url === '/api/v1/text-rooms/drafts' && request.method === 'PUT',
+        request.url === '/api/v1/chat/drafts' && request.method === 'PUT',
     );
     const list = http.expectOne(
       (request) =>
-        request.url === '/api/v1/text-rooms/drafts' && request.method === 'GET',
+        request.url === '/api/v1/chat/drafts' && request.method === 'GET',
     );
     put.flush({
       roomId: 3,
@@ -166,11 +166,11 @@ describe('MessageDraftsStore', () => {
 
   it('keeps a draft written after a list request started', async () => {
     socket.emit('connect');
-    const list = http.expectOne('/api/v1/text-rooms/drafts');
+    const list = http.expectOne('/api/v1/chat/drafts');
     const saved = firstValueFrom(store.save('room:3', '<p>new</p>', null));
     const put = http.expectOne(
       (request) =>
-        request.url === '/api/v1/text-rooms/drafts' && request.method === 'PUT',
+        request.url === '/api/v1/chat/drafts' && request.method === 'PUT',
     );
     put.flush({
       roomId: 3,
@@ -195,11 +195,11 @@ describe('MessageDraftsStore', () => {
     store.reload();
     const put = http.expectOne(
       (request) =>
-        request.url === '/api/v1/text-rooms/drafts' && request.method === 'PUT',
+        request.url === '/api/v1/chat/drafts' && request.method === 'PUT',
     );
     const list = http.expectOne(
       (request) =>
-        request.url === '/api/v1/text-rooms/drafts' && request.method === 'GET',
+        request.url === '/api/v1/chat/drafts' && request.method === 'GET',
     );
     list.flush([
       {
@@ -215,7 +215,7 @@ describe('MessageDraftsStore', () => {
   });
 
   it('does not restore a draft cleared while the list is open', async () => {
-    socket.emit(ETextRoomEvent.DRAFT_UPDATED, {
+    socket.emit(EChatEvent.DRAFT_UPDATED, {
       roomId: 3,
       recipientId: null,
       content: '<p>old</p>',
@@ -224,14 +224,14 @@ describe('MessageDraftsStore', () => {
     store.reload();
     const list = http.expectOne(
       (request) =>
-        request.url === '/api/v1/text-rooms/drafts' && request.method === 'GET',
+        request.url === '/api/v1/chat/drafts' && request.method === 'GET',
     );
     const cleared = firstValueFrom(
       store.save('room:3', '', new Date('2026-12-10T01:00:00.000Z')),
     );
     const put = http.expectOne(
       (request) =>
-        request.url === '/api/v1/text-rooms/drafts' && request.method === 'PUT',
+        request.url === '/api/v1/chat/drafts' && request.method === 'PUT',
     );
     put.flush({
       roomId: 3,

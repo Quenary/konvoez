@@ -31,7 +31,7 @@ import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { clientLanguageInterceptor } from './core/interceptors/client-language.interceptor';
 import { VoiceRoomSocketToken } from './core/tokens/voice-room-socket.token';
 import { io } from 'socket.io-client';
-import { TextRoomSocketToken } from './core/tokens/text-room-socket.token';
+import { ChatSocketToken } from './core/tokens/chat-socket.token';
 import { EntitySyncSocketToken } from './core/tokens/entity-sync-socket.token';
 import { NotificationsSocketToken } from './core/tokens/notifications-socket.token';
 import { EntitySyncService } from './core/services/entity-sync.service';
@@ -87,10 +87,10 @@ export const appConfig: ApplicationConfig = {
       }),
     },
     {
-      provide: TextRoomSocketToken,
+      provide: ChatSocketToken,
       useValue: io(window.location.origin, {
         autoConnect: false,
-        path: `${environment.wsPath}/text`,
+        path: `${environment.wsPath}/chat`,
       }),
     },
     {

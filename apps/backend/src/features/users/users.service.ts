@@ -19,7 +19,7 @@ import {
   type FileService,
 } from '@shared/services/file.service';
 import { UsersDomainEvents, emitUsersDomainEvent } from './users.events';
-import { MessageEntity } from '../text-rooms/text-rooms.entity';
+import { MessageEntity } from '../chat/chat.entity';
 import { UserEntity } from './users.entity';
 import { GetUserSafeDto, GetUserFullDto } from './users.dto';
 import { PermissionsFacade } from '../permissions/permissions.facade';

@@ -17,7 +17,7 @@ describe('VoiceRouteActiveService', () => {
             children: [{ path: ':id', children: [] }],
           },
           { path: 'direct/:id', children: [] },
-          { path: 'text-room/:id', children: [] },
+          { path: 'chat/:id', children: [] },
         ]),
       ],
     });
@@ -29,7 +29,7 @@ describe('VoiceRouteActiveService', () => {
   it.each([
     { url: '/', list: false, room: false },
     { url: '/direct/7', list: false, room: false },
-    { url: '/text-room/4', list: false, room: false },
+    { url: '/chat/4', list: false, room: false },
     { url: '/voice-room', list: true, room: false },
     { url: '/voice-room?tab=1', list: true, room: false },
     { url: '/voice-room#members', list: true, room: false },

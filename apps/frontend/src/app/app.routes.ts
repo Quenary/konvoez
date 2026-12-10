@@ -67,17 +67,17 @@ export const routes: Routes = [
         ],
       },
       {
-        path: 'text-room',
+        path: 'chat',
         loadComponent: () =>
-          import('./features/rooms/text-rooms/text-rooms.component').then(
-            (m) => m.TextRoomsComponent,
+          import('./features/rooms/chat-rooms/chat-rooms.component').then(
+            (m) => m.ChatRoomsComponent,
           ),
         children: [
           {
             path: ':id',
             loadComponent: () =>
-              import('./features/text-room/text-room.component').then(
-                (m) => m.TextRoomComponent,
+              import('./features/chat-room/chat-room.component').then(
+                (m) => m.ChatRoomComponent,
               ),
           },
         ],

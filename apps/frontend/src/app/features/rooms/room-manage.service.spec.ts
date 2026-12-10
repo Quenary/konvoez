@@ -18,7 +18,7 @@ describe('RoomManageService', () => {
     update: ReturnType<typeof vi.fn>;
     remove: ReturnType<typeof vi.fn>;
     reorder: ReturnType<typeof vi.fn>;
-    textRooms: ReturnType<typeof signal<IRoom[]>>;
+    chatRooms: ReturnType<typeof signal<IRoom[]>>;
     voiceRooms: ReturnType<typeof signal<IRoom[]>>;
   };
 
@@ -65,7 +65,7 @@ describe('RoomManageService', () => {
       update: vi.fn(),
       remove: vi.fn(),
       reorder: vi.fn(),
-      textRooms: signal([
+      chatRooms: signal([
         room,
         { ...room, id: 20, name: 'second', order: 1 },
         { ...room, id: 30, name: 'third', order: 2 },

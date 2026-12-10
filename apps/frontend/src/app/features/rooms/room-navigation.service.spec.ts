@@ -15,7 +15,7 @@ describe('RoomNavigationService', () => {
   };
   let voiceSessionSelectedRoomId: ReturnType<typeof vi.fn>;
 
-  const textRoom: IRoom = {
+  const chatRoom: IRoom = {
     id: 10,
     name: 'general',
     type: ERoomType.TEXT,
@@ -73,9 +73,9 @@ describe('RoomNavigationService', () => {
   });
 
   it('selects a text room and navigates', () => {
-    service.selectRoom(textRoom);
+    service.selectRoom(chatRoom);
 
-    expect(router.navigate).toHaveBeenCalledWith([`/text-room/${textRoom.id}`]);
+    expect(router.navigate).toHaveBeenCalledWith([`/chat/${chatRoom.id}`]);
     expect(voiceSessionService.joinSession).not.toHaveBeenCalled();
   });
 

@@ -32,7 +32,7 @@ export class RoomViewService {
   private readonly isTouch = inject(WA_IS_TOUCH);
   private readonly destroyRef = inject(DestroyRef);
 
-  public readonly textRooms = this.roomsStore.textRooms;
+  public readonly chatRooms = this.roomsStore.chatRooms;
   public readonly canManageRooms = this.roomManageService.canManageRooms;
   public readonly contextMenuRoom = signal<IRoom | null>(null);
 

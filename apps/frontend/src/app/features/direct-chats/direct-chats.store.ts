@@ -1,9 +1,9 @@
 import { socketReconnected$ } from '@shared/functions/socket-reconnected.function';
 import { inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
-import { ETextRoomEvent, ITextRoomMessage, IUserSafe } from '@konvoez/shared';
+import { EChatEvent, IChatMessage, IUserSafe } from '@konvoez/shared';
 import {
   patchState,
   signalStore,
@@ -82,7 +82,7 @@ export const DirectChatsStore = signalStore(
   ),
   withHooks({
     onInit(store) {
-      const socket = inject(TextRoomSocketToken);
+      const socket = inject(ChatSocketToken);
       const ngrxStore = inject(Store);
       const currentUser = ngrxStore.selectSignal(selectCurrentUser);
       const emitter = socket as never;
@@ -93,7 +93,7 @@ export const DirectChatsStore = signalStore(
           store.loadDirectChats();
         });
 
-      fromEvent<ITextRoomMessage>(emitter, ETextRoomEvent.MESSAGE_CREATED)
+      fromEvent<IChatMessage>(emitter, EChatEvent.MESSAGE_CREATED)
         .pipe(takeUntilDestroyed())
         .subscribe((message) => {
           if (message.recipientId) {

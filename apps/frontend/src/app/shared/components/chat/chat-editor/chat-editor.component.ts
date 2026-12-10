@@ -56,7 +56,7 @@ import {
   EPermission,
   isEmptyMessageHtml,
   IMessageDraft,
-  ITextRoomMessage,
+  IChatMessage,
   MENTION_EVERYONE,
   messageContentSchema,
   SCHEMA_ERROR,
@@ -88,7 +88,7 @@ import {
 export interface IChatEditorSubmission {
   readonly content: string;
   readonly files: readonly ILocalFile[];
-  readonly replyToMessage: ITextRoomMessage | null;
+  readonly replyToMessage: IChatMessage | null;
 }
 
 import { icons } from '@constants';
@@ -260,8 +260,8 @@ export class ChatEditorComponent {
   protected readonly usersById = computed(() => this.usersStore.entityMap());
   protected readonly rolesById = computed(() => this.rolesStore.rolesById());
 
-  public readonly editableMessage = input<ITextRoomMessage | null>(null);
-  public readonly replyToMessage = input<ITextRoomMessage | null>(null);
+  public readonly editableMessage = input<IChatMessage | null>(null);
+  public readonly replyToMessage = input<IChatMessage | null>(null);
   public readonly draftKey = input<TChatKey | null>(null);
   public readonly loading = input(false);
   public readonly mentionRoomId = input<number | null>(null);

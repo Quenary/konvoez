@@ -72,7 +72,7 @@ export class DirectChatsComponent implements OnInit {
   protected readonly icons = icons;
   protected readonly isNarrow = this.layoutService.isNarrow;
 
-  // DirectChatsStore keeps the chat list snapshot from GET /text-rooms/direct,
+  // DirectChatsStore keeps the chat list snapshot from GET /chat/direct,
   // while EntitySyncService applies live USER_UPDATED socket events to UsersStore.
   // Overlaying UsersStore.entityMap() keeps usernames, fullnames and avatars in /direct reactive.
   protected readonly chats = computed(() => {
