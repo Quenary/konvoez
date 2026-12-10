@@ -19,6 +19,7 @@ import {
 import { ERoomType, TVoiceRoomPeerUser } from '@konvoez/shared';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
 import { ListItemComponent } from '@shared/components/list-item/list-item.component';
+import { MessageDraftSlotComponent } from '@shared/components/message-draft-slot/message-draft-slot.component';
 import { PulseIndicatorComponent } from '@shared/components/pulse-indicator/pulse-indicator.component';
 import { RoomAvatarComponent } from '@shared/components/room-avatar/room-avatar.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
@@ -50,6 +51,7 @@ interface IVoiceListRoom extends IVoiceRoomRow {
     UserAvatarComponent,
     RoomContextMenuComponent,
     ListItemComponent,
+    MessageDraftSlotComponent,
   ],
   providers: [RoomViewService],
   templateUrl: './room-list.component.html',

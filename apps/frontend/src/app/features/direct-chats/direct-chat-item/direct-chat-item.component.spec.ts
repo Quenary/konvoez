@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { Sanitizer, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideTranslateService } from '@ngx-translate/core';
@@ -7,7 +7,9 @@ import { provideStore } from '@ngrx/store';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { DirectChatItemComponent } from './direct-chat-item.component';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { RolesStore } from '@core/stores/roles.store';
 import { UsersStore } from '@core/stores/users.store';
+import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
 import { IUserSafe } from '@konvoez/shared';
 import { icons } from '@constants';
 
@@ -46,13 +48,18 @@ describe('DirectChatItemComponent', () => {
   };
 
   const onlineMap = signal<Record<number, boolean>>({});
+  const drafts = signal<
+    Record<string, { id: string; content: string; updatedAt: Date }>
+  >({});
   const mockUsersStore = {
     onlineMap,
+    entityMap: signal({}),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
     onlineMap.set({});
+    drafts.set({});
     // Other specs override this selector through MockStore. With Vitest
     // isolation disabled, that result survives until resetSelectors().
     selectCurrentUser.release();
@@ -66,8 +73,16 @@ describe('DirectChatItemComponent', () => {
         provideStore({
           auth: () => ({ user: currentUser }),
         }),
+        {
+          provide: Sanitizer,
+          useValue: {
+            sanitize: vi.fn((_ctx: unknown, val: string | null) => val ?? ''),
+          },
+        },
         { provide: UnreadCountsStore, useValue: mockUnreadCountsStore },
+        { provide: RolesStore, useValue: { rolesById: signal({}) } },
         { provide: UsersStore, useValue: mockUsersStore },
+        { provide: MessageDraftsStore, useValue: { entityMap: drafts } },
       ],
     }).compileComponents();
 
@@ -145,6 +160,33 @@ describe('DirectChatItemComponent', () => {
     expect(component['isOnline']()).toBe(false);
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('.online-badge')).toBeNull();
+  });
+
+  it('shows a draft icon to the left of the chevron', async () => {
+    drafts.set({
+      'dm:2': {
+        id: 'dm:2',
+        content: '<p>dm draft</p>',
+        updatedAt: new Date(),
+      },
+    });
+    fixture.componentRef.setInput('user', otherUser);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const icons = [...el.querySelectorAll('tui-icon')].map(
+      (icon) => icon.getAttribute('style') ?? '',
+    );
+    const draftAt = icons.findIndex((style) =>
+      style.includes('message-circle-more'),
+    );
+    const chevronAt = icons.findIndex((style) =>
+      style.includes('chevron-right'),
+    );
+    expect(draftAt).toBeGreaterThanOrEqual(0);
+    expect(chevronAt).toBeGreaterThan(draftAt);
+    expect(el.textContent).toContain('dm draft');
   });
 
   it('does not render online badge for self even if in onlineMap', async () => {

@@ -80,6 +80,19 @@
     > app-pulse-indicator {
       margin-inline-start: calc(var(--t-margin) - 0.25rem);
     }
+
+    // The aside chevron (::after) takes the free space. A draft icon keeps
+    // that space on the name so the icon sits against the chevron.
+    &:has(.draft) {
+      > [tuiFade] {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+      }
+
+      &::after {
+        margin-inline-start: 0 !important;
+      }
+    }
   }
 }
 

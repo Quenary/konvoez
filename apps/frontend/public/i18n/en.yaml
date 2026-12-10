@@ -290,6 +290,9 @@ ROOMS:
       ONE: '{{count}} audio'
       OTHER: '{{count}} audio'
 CHAT:
+  DRAFT_HINT: |
+    Draft:
+    {{content}}
   ATTACHMENT_DELETED: File deleted
   MENTION_EVERYONE_HINT: Notify everyone in this room
   MENTION_UNKNOWN: unknown

@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { Sanitizer, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -22,10 +22,12 @@ import { UnreadCountsStore } from '@core/chat/unread-counts.store';
 import { AudioActivityService } from '@core/services/audio-activity.service';
 import { DirectCallService } from '@core/services/direct-call.service';
 import { VoiceSessionService } from '@core/services/voice-session.service';
+import { RolesStore } from '@core/stores/roles.store';
 import { RoomsStore } from '@core/stores/rooms.store';
 import { UsersStore } from '@core/stores/users.store';
 import { VoiceAudioPreferencesStore } from '@core/voice/voice-audio-preferences.store';
 import { VoiceLobbyStore } from '@core/voice/voice-lobby.store';
+import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
 import { UserDialogService } from '@shared/user-dialog/user-dialog.service';
 import { RoomManageService } from '../room-manage.service';
 import { RoomNavigationService } from '../room-navigation.service';
@@ -107,6 +109,9 @@ describe('RoomAsideListComponent', () => {
   const hangingCallUserId = signal<number | null>(null);
   const interlocutor = signal<IUserSafe | null>(null);
   const roomMentions = signal<Record<number, number>>({});
+  const drafts = signal<
+    Record<string, { id: string; content: string; updatedAt: Date }>
+  >({});
   const roomUnreadCount = vi.fn().mockReturnValue(0);
   const entityMap = signal<Record<number, IUserSafe>>({
     [me.id]: me,
@@ -156,6 +161,7 @@ describe('RoomAsideListComponent', () => {
     entityMap.set({ [me.id]: me, [bob.id]: bob });
     isTouch.set(false);
     roomMentions.set({});
+    drafts.set({});
     roomUnreadCount.mockReturnValue(0);
 
     await TestBed.configureTestingModule({
@@ -190,6 +196,13 @@ describe('RoomAsideListComponent', () => {
             interlocutor,
           },
         },
+        {
+          provide: Sanitizer,
+          useValue: {
+            sanitize: vi.fn((_ctx: unknown, val: string | null) => val ?? ''),
+          },
+        },
+        { provide: RolesStore, useValue: { rolesById: signal({}) } },
         { provide: UsersStore, useValue: usersStore },
         {
           provide: UnreadCountsStore,
@@ -205,6 +218,7 @@ describe('RoomAsideListComponent', () => {
         },
         { provide: WA_IS_TOUCH, useValue: isTouch },
         { provide: TuiAsideComponent, useValue: { expanded: signal(true) } },
+        { provide: MessageDraftsStore, useValue: { entityMap: drafts } },
         {
           provide: VoiceAudioPreferencesStore,
           useValue: {
@@ -494,6 +508,30 @@ describe('RoomAsideListComponent', () => {
       container: {} as never,
     } as never);
     expect(reorderSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows a draft icon on an expanded text room', () => {
+    drafts.set({
+      'room:10': {
+        id: 'room:10',
+        content: '<p>aside draft</p>',
+        updatedAt: new Date(),
+      },
+    });
+    fixture.detectChanges();
+
+    const row: HTMLElement = fixture.nativeElement.querySelector(
+      '.room-rows .room-item',
+    );
+    const icon = row.querySelector<HTMLElement>('tui-icon.draft-icon');
+    expect(icon?.getAttribute('style')).toContain('message-circle-more');
+    expect(row.textContent).not.toContain('aside draft');
+
+    fixture.componentRef.setInput('collapsed', true);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('.room-rows app-message-draft-slot'),
+    ).toBeNull();
   });
 
   it('distinguishes room drag from peer drag in predicates', () => {

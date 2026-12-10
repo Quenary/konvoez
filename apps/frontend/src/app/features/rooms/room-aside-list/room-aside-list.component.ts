@@ -45,6 +45,7 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
 import { UserContextMenuComponent } from '@shared/components/user-context-menu/user-context-menu.component';
 import { createLongtapClickGuard } from '@shared/functions/longtap-click-guard.function';
 import { UserDialogService } from '@shared/user-dialog/user-dialog.service';
+import { MessageDraftSlotComponent } from '@shared/components/message-draft-slot/message-draft-slot.component';
 import { icons } from '@constants';
 import { RoomContextMenuComponent } from '../room-context-menu/room-context-menu.component';
 import { RoomManageService } from '../room-manage.service';
@@ -88,6 +89,7 @@ export interface IRoomWithPeers extends IVoiceRoomRow {
     RoomPeerComponent,
     RoomContextMenuComponent,
     UserContextMenuComponent,
+    MessageDraftSlotComponent,
   ],
   providers: [RoomViewService],
   templateUrl: './room-aside-list.component.html',

@@ -84,6 +84,11 @@
         [ngTemplateOutlet]="textLeading"
         [ngTemplateOutletContext]="{ $implicit: room }" />
       <span tuiFade>{{ room.name }}</span>
+      @if (!collapsed()) {
+        <app-message-draft-slot
+          [roomId]="room.id"
+          [withText]="false" />
+      }
     </button>
   }
 </div>

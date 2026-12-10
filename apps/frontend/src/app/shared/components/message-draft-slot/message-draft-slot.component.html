@@ -1,0 +1,19 @@
+@if (draft(); as dr) {
+  @let content = dr.content | textContent: true;
+
+  <span
+    class="draft"
+    [tuiHint]="'CHAT.DRAFT_HINT' | translate: { content }"
+    tuiHintAppearance="floating">
+    @if (withText()) {
+      <span
+        tuiFade
+        class="draft-content"
+        >{{ content }}</span
+      >
+    }
+    <tui-icon
+      class="draft-icon"
+      [icon]="icons.draft" />
+  </span>
+}
