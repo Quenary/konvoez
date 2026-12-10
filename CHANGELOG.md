@@ -1,3 +1,17 @@
+## 2.3.0 (2026-12-10)
+
+### Features
+
+- **frontend:** message draft indication in lists ([0a93db48](https://github.com/Quenary/konvoez/commit/0a93db48))
+- **server:** add message drafts ([#102](https://github.com/Quenary/konvoez/issues/102))
+
+### Code Refactoring
+
+- **backend:** module boundaries ([5210a820](https://github.com/Quenary/konvoez/commit/5210a820))
+- **backend:** rm unused module exports ([b816d631](https://github.com/Quenary/konvoez/commit/b816d631))
+- rename text-rooms to chat ([24fa6622](https://github.com/Quenary/konvoez/commit/24fa6622))
+- **backend:** split TextRoomService into chat services ([a4a89170](https://github.com/Quenary/konvoez/commit/a4a89170))
+
 ## 2.2.0 (2026-12-02)
 
 ### Features
