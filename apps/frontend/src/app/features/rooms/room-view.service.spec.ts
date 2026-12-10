@@ -23,7 +23,7 @@ describe('RoomViewService', () => {
     permissions: [],
   };
 
-  const textRoom: IRoom = {
+  const chatRoom: IRoom = {
     id: 10,
     name: 'general',
     type: ERoomType.TEXT,
@@ -71,7 +71,7 @@ describe('RoomViewService', () => {
   const isTouch = signal(false);
 
   const roomsStore = {
-    textRooms: signal([textRoom]),
+    chatRooms: signal([chatRoom]),
     voiceRooms: signal([voiceRoom]),
     loadAll: vi.fn(),
   };
@@ -130,17 +130,17 @@ describe('RoomViewService', () => {
   });
 
   it('selects a room on click', () => {
-    service.onRoomClick(textRoom);
+    service.onRoomClick(chatRoom);
 
-    expect(roomNavigationService.selectRoom).toHaveBeenCalledWith(textRoom);
+    expect(roomNavigationService.selectRoom).toHaveBeenCalledWith(chatRoom);
   });
 
   it('does not select a room when the click follows a touch longtap', () => {
     isTouch.set(true);
-    service.onRoomLongtap(textRoom);
-    service.onRoomClick(textRoom);
+    service.onRoomLongtap(chatRoom);
+    service.onRoomClick(chatRoom);
 
-    expect(service.contextMenuRoom()).toBe(textRoom);
+    expect(service.contextMenuRoom()).toBe(chatRoom);
     expect(roomNavigationService.selectRoom).not.toHaveBeenCalled();
   });
 });

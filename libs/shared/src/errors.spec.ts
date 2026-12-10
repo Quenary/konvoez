@@ -14,8 +14,8 @@ describe('ApiErrorCode', () => {
     }
   });
 
-  it('contains all 79 expected error codes', () => {
-    expect(Object.keys(ApiErrorCode).length).toBe(79);
+  it('contains all 80 expected error codes', () => {
+    expect(Object.keys(ApiErrorCode).length).toBe(80);
   });
 });
 

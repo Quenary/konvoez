@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -7,6 +8,7 @@ import { provideStore } from '@ngrx/store';
 import { DirectChatDialogComponent } from './direct-chat-dialog.component';
 import { UsersStore } from '@core/stores/users.store';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
 import { IUserSafe } from '@konvoez/shared';
 
 describe('DirectChatDialogComponent', () => {
@@ -85,6 +87,10 @@ describe('DirectChatDialogComponent', () => {
             directUnreadCount: vi.fn().mockReturnValue(0),
             directTotal: vi.fn().mockReturnValue(0),
           },
+        },
+        {
+          provide: MessageDraftsStore,
+          useValue: { entityMap: signal({}) },
         },
       ],
     }).compileComponents();

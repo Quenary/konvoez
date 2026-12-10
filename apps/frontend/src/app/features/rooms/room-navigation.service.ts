@@ -31,7 +31,7 @@ export class RoomNavigationService {
         break;
       }
       case ERoomType.TEXT: {
-        void this.router.navigate([`/text-room/${room.id}`]);
+        void this.router.navigate([`/chat/${room.id}`]);
         break;
       }
       default:

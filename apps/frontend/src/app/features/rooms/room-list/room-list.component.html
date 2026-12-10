@@ -4,7 +4,7 @@
     cdkDropList
     [cdkDropListDisabled]="!roomView.canManageRooms()"
     (cdkDropListDropped)="onRoomDropped($event, ERoomType.TEXT)">
-    @for (room of roomView.textRooms(); track room.id) {
+    @for (room of roomView.chatRooms(); track room.id) {
       <app-list-item
         cdkDrag
         [cdkDragData]="room"
@@ -23,6 +23,9 @@
             [ngTemplateOutletContext]="{ $implicit: room }" />
         </span>
         <span tuiFade>{{ room.name }}</span>
+        <app-message-draft-slot
+          listItemTrailing
+          [roomId]="room.id" />
       </app-list-item>
     }
   </div>

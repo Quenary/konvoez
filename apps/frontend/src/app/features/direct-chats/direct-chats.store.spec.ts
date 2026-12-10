@@ -6,7 +6,7 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { TuiNotificationService } from '@taiga-ui/core';
 import { ChatApiService } from '@core/api/chat-api.service';
 import { DirectChatsStore } from './direct-chats.store';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { IUserSafe } from '@konvoez/shared';
 
 describe('DirectChatsStore', () => {
@@ -70,7 +70,7 @@ describe('DirectChatsStore', () => {
         }),
         provideTranslateService(),
         { provide: ChatApiService, useValue: apiService },
-        { provide: TextRoomSocketToken, useValue: mockSocket },
+        { provide: ChatSocketToken, useValue: mockSocket },
         { provide: TuiNotificationService, useValue: mockNotifications },
         DirectChatsStore,
       ],

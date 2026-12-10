@@ -47,7 +47,7 @@ flowchart TD
 flowchart LR
   V["appIsVisible (IntersectionObserver)"] -- "true / false" --> L[ChatMessagesListComponent]
   L -- "visible ids, after scroll settles" --> Q[MessageReadQueueService]
-  Q -- "debounced batch" --> API["POST /text-rooms/read"]
+  Q -- "debounced batch" --> API["POST /chat/read"]
 ```
 
 - `IsVisibleDirective` (`appIsVisible`) observes its host inside `appIsVisibleRoot` (the list passes its scroll container; otherwise the viewport) and emits when visibility crosses `appIsVisibleThreshold`.

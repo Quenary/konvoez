@@ -2,13 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { provideStore, Store } from '@ngrx/store';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { authReducer } from '@core/auth/auth.reducer';
 import { AuthActions } from '@core/auth/auth.actions';
 import {
   EMessageKind,
-  ETextRoomEvent,
-  ITextRoomMessage,
+  EChatEvent,
+  IChatMessage,
   IUserSafe,
   IUserFull,
 } from '@konvoez/shared';
@@ -64,8 +64,8 @@ describe('UnreadCountsStore', () => {
   };
 
   const incomingRoomMessage = (
-    overrides: Partial<ITextRoomMessage> = {},
-  ): ITextRoomMessage => ({
+    overrides: Partial<IChatMessage> = {},
+  ): IChatMessage => ({
     id: '00000000-0000-7000-8000-000000000001',
     senderId: 2,
     senderUsername: 'bob',
@@ -104,7 +104,7 @@ describe('UnreadCountsStore', () => {
       providers: [
         provideStore({ auth: authReducer }),
         { provide: ChatApiService, useValue: apiService },
-        { provide: TextRoomSocketToken, useValue: mockSocket },
+        { provide: ChatSocketToken, useValue: mockSocket },
         UnreadCountsStore,
       ],
     });
@@ -232,7 +232,7 @@ describe('UnreadCountsStore', () => {
   it('should increment from socket MESSAGE_CREATED when authorized', () => {
     ngrxStore.dispatch(AuthActions.requestLoginSuccess({ user: currentUser }));
     mockSocket.emit(
-      ETextRoomEvent.MESSAGE_CREATED,
+      EChatEvent.MESSAGE_CREATED,
       incomingRoomMessage({ roomId: 22 }),
     );
 
@@ -343,7 +343,7 @@ describe('UnreadCountsStore', () => {
   it('should update counts on UNREAD_COUNTS_CHANGED socket event', () => {
     ngrxStore.dispatch(AuthActions.requestLoginSuccess({ user: currentUser }));
 
-    mockSocket.emit(ETextRoomEvent.UNREAD_COUNTS_CHANGED, {
+    mockSocket.emit(EChatEvent.UNREAD_COUNTS_CHANGED, {
       rooms: { '10': 0, '15': 2 },
       roomMentions: {},
       direct: { '3': 1 },

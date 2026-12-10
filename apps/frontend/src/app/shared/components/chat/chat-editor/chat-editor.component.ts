@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,7 +13,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -35,7 +36,7 @@ import { Extension } from '@tiptap/core';
 import type { Editor, FocusPosition } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Selection, TextSelection } from '@tiptap/pm/state';
-import { firstValueFrom } from 'rxjs';
+import { filter, firstValueFrom, fromEvent } from 'rxjs';
 import { VideoPosterService } from '@core/services/video-poster.service';
 import { createKeyBindingExtension } from '@core/tiptap/create-key-binding-extension';
 import { createPasteFilesExtension } from '@core/tiptap/create-paste-files-extension';
@@ -53,7 +54,9 @@ import { UsersStore } from '@core/stores/users.store';
 import {
   canAccessRoomSnapshot,
   EPermission,
-  ITextRoomMessage,
+  isEmptyMessageHtml,
+  IMessageDraft,
+  IChatMessage,
   MENTION_EVERYONE,
   messageContentSchema,
   SCHEMA_ERROR,
@@ -61,6 +64,10 @@ import {
 } from '@konvoez/shared';
 import { TextContentPipe } from '@shared/pipes/text-content.pipe';
 import { ComposerDraftsService, TChatKey } from '../composer-drafts';
+import {
+  DraftConflictError,
+  MessageDraftsStore,
+} from '../message-drafts.store';
 import {
   ComposerFocusService,
   prefersCoarsePointer,
@@ -78,12 +85,10 @@ import {
   MentionSuggestionsComponent,
 } from './mention-suggestions/mention-suggestions.component';
 
-const EMPTY_HTML_PATTERN = /^(\s*<p>(\s|<br\s*\/?>)*<\/p>\s*)*$/i;
-
 export interface IChatEditorSubmission {
   readonly content: string;
   readonly files: readonly ILocalFile[];
-  readonly replyToMessage: ITextRoomMessage | null;
+  readonly replyToMessage: IChatMessage | null;
 }
 
 import { icons } from '@constants';
@@ -236,6 +241,8 @@ import { icons } from '@constants';
 export class ChatEditorComponent {
   private readonly settingsStore = inject(SettingsStore);
   private readonly drafts = inject(ComposerDraftsService);
+  private readonly messageDrafts = inject(MessageDraftsStore);
+  private readonly document = inject(DOCUMENT);
   private readonly videoPosterService = inject(VideoPosterService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly tuiNotificationsService = inject(TuiNotificationService);
@@ -253,8 +260,8 @@ export class ChatEditorComponent {
   protected readonly usersById = computed(() => this.usersStore.entityMap());
   protected readonly rolesById = computed(() => this.rolesStore.rolesById());
 
-  public readonly editableMessage = input<ITextRoomMessage | null>(null);
-  public readonly replyToMessage = input<ITextRoomMessage | null>(null);
+  public readonly editableMessage = input<IChatMessage | null>(null);
+  public readonly replyToMessage = input<IChatMessage | null>(null);
   public readonly draftKey = input<TChatKey | null>(null);
   public readonly loading = input(false);
   public readonly mentionRoomId = input<number | null>(null);
@@ -463,6 +470,12 @@ export class ChatEditorComponent {
     { initialValue: '' },
   );
   private chatKey = this.draftKey();
+  private wasEditing = false;
+  private appliedContent = '';
+  private appliedUpdatedAt: Date | null = null;
+  private readonly draftSaves = signal(0);
+  private readonly pendingDrafts = new Map<TChatKey, string>();
+  private saveTail: Promise<void> = Promise.resolve();
   private tiptapEditor: Editor | null = null;
   private detachComposerFocus: (() => void) | null = null;
   private lastReplyToMessageId: string | null = null;
@@ -486,6 +499,9 @@ export class ChatEditorComponent {
       }
 
       untracked(() => {
+        if (!this.wasEditing && this.chatKey) {
+          this.persistDraft(this.chatKey, this.control.value);
+        }
         const enabled = this.mentionsEnabled;
         const unknown = this.unknownLabel();
         const users = this.usersStore.entityMap();
@@ -542,21 +558,53 @@ export class ChatEditorComponent {
 
     effect(() => {
       const nextKey = this.draftKey();
-      const previous = this.chatKey;
-      if (previous === nextKey) {
-        return;
-      }
+      const editing = this.editableMessage() != null;
+      const saves = this.draftSaves();
+      const remote = nextKey ? this.messageDrafts.draft(nextKey) : null;
       untracked(() => {
-        if (previous) {
+        const previous = this.chatKey;
+        const keyChanged = previous !== nextKey;
+        if (keyChanged && previous) {
+          if (!this.wasEditing) {
+            this.persistDraft(previous, this.control.value);
+          }
           this.drafts.stash(previous, this.files());
           this.files.set(nextKey ? this.drafts.take(nextKey) : []);
         }
+        const leftEdit = this.wasEditing && !editing;
         this.chatKey = nextKey;
+        this.wasEditing = editing;
+        if (editing || (saves > 0 && !keyChanged && !leftEdit)) {
+          return;
+        }
+        if (keyChanged && nextKey && this.pendingDrafts.has(nextKey)) {
+          this.control.setValue(this.pendingDrafts.get(nextKey) ?? '', {
+            emitEvent: false,
+          });
+          this.appliedContent = remote?.content ?? '';
+          this.appliedUpdatedAt = remote?.updatedAt ?? null;
+          return;
+        }
+        this.applyRemoteDraft(remote, keyChanged || leftEdit);
       });
     });
 
+    fromEvent(this.document, 'visibilitychange')
+      .pipe(
+        filter(() => this.document.visibilityState === 'hidden'),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        if (this.chatKey && !this.wasEditing) {
+          this.persistDraft(this.chatKey, this.control.value);
+        }
+      });
+
     this.destroyRef.onDestroy(() => {
       this.detachComposerFocus?.();
+      if (this.chatKey && !this.wasEditing) {
+        this.persistDraft(this.chatKey, this.control.value);
+      }
       const files = this.files();
       const key = this.chatKey;
       if (key) {
@@ -693,7 +741,7 @@ export class ChatEditorComponent {
       : raw;
 
     const editableMessage = this.editableMessage();
-    const hasText = !!content && !EMPTY_HTML_PATTERN.test(content);
+    const hasText = !!content && !isEmptyMessageHtml(content);
     const hasFiles = !editableMessage && this.files().length > 0;
 
     const keptAttachments = editableMessage?.attachments?.length ?? 0;
@@ -721,15 +769,16 @@ export class ChatEditorComponent {
       }
     }
 
-    this.control.reset();
-
     if (editableMessage) {
+      this.control.reset('', { emitEvent: false });
       this.edited.emit({
         messageId: editableMessage.id,
         content: payload,
       });
       return;
     }
+
+    this.control.reset('', { emitEvent: false });
 
     const files = this.files();
     this.files.set([]);
@@ -738,6 +787,10 @@ export class ChatEditorComponent {
       files,
       replyToMessage: this.replyToMessage(),
     });
+    const key = this.chatKey;
+    if (key) {
+      this.enqueueDraft(() => this.clearSentDraft(key));
+    }
   }
 
   cancelEdit(): void {
@@ -927,6 +980,150 @@ export class ChatEditorComponent {
     if (!applied && posterUrl) {
       URL.revokeObjectURL(posterUrl);
     }
+  }
+
+  private applyRemoteDraft(
+    remote: { content: string; updatedAt: Date } | null,
+    force: boolean,
+  ): void {
+    const content = remote?.content ?? '';
+    if (
+      !force &&
+      !this.sameDraftText(this.control.value, this.appliedContent)
+    ) {
+      return;
+    }
+    this.appliedContent = content;
+    this.appliedUpdatedAt = remote?.updatedAt ?? null;
+    if (this.sameDraftText(this.control.value, content)) {
+      return;
+    }
+    this.control.setValue(content, { emitEvent: false });
+  }
+
+  private applyServerDraft(server: IMessageDraft): void {
+    const content = server.content ?? '';
+    this.appliedContent = content;
+    this.appliedUpdatedAt = server.updatedAt;
+    if (this.sameDraftText(this.control.value, content)) {
+      return;
+    }
+    this.control.setValue(content, { emitEvent: false });
+  }
+
+  private persistDraft(key: TChatKey, content: string): void {
+    if (
+      key === this.chatKey &&
+      this.sameDraftText(content, this.appliedContent)
+    ) {
+      return;
+    }
+    this.pendingDrafts.set(key, content);
+    const baseUpdatedAt = key === this.chatKey ? this.appliedUpdatedAt : null;
+    this.enqueueDraft(() => this.flushDraft(key, content, baseUpdatedAt));
+  }
+
+  private enqueueDraft(task: () => Promise<void>): void {
+    this.draftSaves.update((count) => count + 1);
+    this.saveTail = this.saveTail
+      .then(task)
+      .catch(() => undefined)
+      .finally(() => this.draftSaves.update((count) => count - 1));
+  }
+
+  private async flushDraft(
+    key: TChatKey,
+    content: string,
+    baseUpdatedAt: Date | null,
+  ): Promise<void> {
+    let server: IMessageDraft;
+    try {
+      try {
+        server = await firstValueFrom(
+          this.messageDrafts.save(key, content, baseUpdatedAt),
+        );
+      } catch (error) {
+        if (
+          error instanceof DraftConflictError &&
+          error.draft.updatedAt != null
+        ) {
+          await this.retryDraft(key, content, error.draft.updatedAt);
+        }
+        return;
+      }
+      if (this.chatKey !== key || this.wasEditing) {
+        return;
+      }
+      if (this.sameDraftText(this.control.value, content)) {
+        this.applyServerDraft(server);
+      }
+    } finally {
+      if (this.pendingDrafts.get(key) === content) {
+        this.pendingDrafts.delete(key);
+      }
+    }
+  }
+
+  private async retryDraft(
+    key: TChatKey,
+    content: string,
+    baseUpdatedAt: Date | null,
+  ): Promise<void> {
+    try {
+      const server = await firstValueFrom(
+        this.messageDrafts.save(key, content, baseUpdatedAt),
+      );
+      if (
+        this.chatKey !== key ||
+        this.wasEditing ||
+        !this.sameDraftText(this.control.value, content)
+      ) {
+        return;
+      }
+      this.applyServerDraft(server);
+    } catch (error) {
+      if (
+        error instanceof DraftConflictError &&
+        this.chatKey === key &&
+        !this.wasEditing
+      ) {
+        this.appliedUpdatedAt = error.draft.updatedAt;
+      }
+    }
+  }
+
+  private async clearSentDraft(key: TChatKey): Promise<void> {
+    const baseUpdatedAt = this.chatKey === key ? this.appliedUpdatedAt : null;
+    try {
+      await firstValueFrom(this.messageDrafts.save(key, '', baseUpdatedAt));
+    } catch (error) {
+      if (!(error instanceof DraftConflictError)) {
+        return;
+      }
+      try {
+        await firstValueFrom(
+          this.messageDrafts.save(key, '', error.draft.updatedAt),
+        );
+      } catch {
+        return;
+      }
+    }
+    if (
+      this.chatKey !== key ||
+      this.wasEditing ||
+      !isEmptyMessageHtml(this.control.value)
+    ) {
+      return;
+    }
+    this.appliedContent = '';
+    this.appliedUpdatedAt = null;
+  }
+
+  private sameDraftText(left: string, right: string): boolean {
+    if (isEmptyMessageHtml(left) && isEmptyMessageHtml(right)) {
+      return true;
+    }
+    return left === right;
   }
 
   private notify(message: string, params?: Record<string, unknown>): void {

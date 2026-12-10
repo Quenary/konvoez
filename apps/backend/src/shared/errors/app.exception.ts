@@ -1,17 +1,19 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { ApiErrorCode } from '@konvoez/shared';
+import { ApiErrorCode, type IMessageDraft } from '@konvoez/shared';
 
 export interface AppExceptionOptions {
   params?: Record<string, string | number>;
   message?: string;
   fields?: { path: string; code: string }[];
   attachmentIds?: string[];
+  draft?: IMessageDraft | null;
 }
 
 export class AppException extends HttpException {
   readonly params?: Record<string, string | number>;
   readonly fields?: { path: string; code: string }[];
   readonly attachmentIds?: string[];
+  readonly draft?: IMessageDraft | null;
 
   constructor(
     readonly code: ApiErrorCode,
@@ -29,6 +31,7 @@ export class AppException extends HttpException {
         ...(options.attachmentIds
           ? { attachmentIds: options.attachmentIds }
           : {}),
+        ...(options.draft !== undefined ? { draft: options.draft } : {}),
       },
       status,
     );
@@ -37,6 +40,7 @@ export class AppException extends HttpException {
     this.params = options.params;
     this.fields = options.fields;
     this.attachmentIds = options.attachmentIds;
+    this.draft = options.draft;
   }
 
   static badRequest(

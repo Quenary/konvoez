@@ -25,13 +25,13 @@ import {
   emitNotificationsDomainEvent,
 } from './notifications.events';
 import {
-  TextRoomsDomainEvents,
-  type TTextRoomDirectMessageCreatedPayload,
-  type TTextRoomMentionCreatedPayload,
-  type TTextRoomReactionAddedPayload,
-  type TTextRoomReplyCreatedPayload,
-  type TTextRoomsDomainPayloadMap,
-} from '../text-rooms/text-rooms.events';
+  ChatDomainEvents,
+  type TChatDirectMessageCreatedPayload,
+  type TChatMentionCreatedPayload,
+  type TChatReactionAddedPayload,
+  type TChatReplyCreatedPayload,
+  type TChatDomainPayloadMap,
+} from '../chat/chat.events';
 import {
   VoiceRoomsDomainEvents,
   type TVoiceRoomDirectCallIncomingPayload,
@@ -610,9 +610,9 @@ export class NotificationsService implements OnModuleDestroy {
     await em.flush();
   }
 
-  @OnEvent(TextRoomsDomainEvents.MESSAGES_READ)
+  @OnEvent(ChatDomainEvents.MESSAGES_READ)
   async onMessagesRead(
-    payload: TTextRoomsDomainPayloadMap[typeof TextRoomsDomainEvents.MESSAGES_READ],
+    payload: TChatDomainPayloadMap[typeof ChatDomainEvents.MESSAGES_READ],
   ): Promise<void> {
     try {
       const dismissal: TNotificationsDismissPayload | null =
@@ -639,9 +639,9 @@ export class NotificationsService implements OnModuleDestroy {
     }
   }
 
-  @OnEvent(TextRoomsDomainEvents.MESSAGE_NOTIFICATION_UPDATED)
+  @OnEvent(ChatDomainEvents.MESSAGE_NOTIFICATION_UPDATED)
   async onMessageNotificationUpdated(
-    payload: TTextRoomsDomainPayloadMap[typeof TextRoomsDomainEvents.MESSAGE_NOTIFICATION_UPDATED],
+    payload: TChatDomainPayloadMap[typeof ChatDomainEvents.MESSAGE_NOTIFICATION_UPDATED],
   ): Promise<void> {
     const body = htmlToPlainText(
       payload.messagePreview,
@@ -653,7 +653,7 @@ export class NotificationsService implements OnModuleDestroy {
 
     const topic = buildMessageNotificationTopic(payload.messageId);
     const url = payload.roomId
-      ? `/text-room/${payload.roomId}?message=${payload.messageId}`
+      ? `/chat/${payload.roomId}?message=${payload.messageId}`
       : `/direct/${payload.senderId}`;
     const notificationPayload: TNotificationUpdatePayload = {
       title: payload.roomName
@@ -769,7 +769,7 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   public async sendMentionNotification(
-    payload: TTextRoomMentionCreatedPayload,
+    payload: TChatMentionCreatedPayload,
   ): Promise<void> {
     const body = htmlToPlainText(
       payload.messagePreview,
@@ -795,7 +795,7 @@ export class NotificationsService implements OnModuleDestroy {
 
     const topic = buildMessageNotificationTopic(payload.messageId);
     const title = `${payload.senderUsername} · #${payload.roomName}`;
-    const url = `/text-room/${payload.roomId}?message=${payload.messageId}`;
+    const url = `/chat/${payload.roomId}?message=${payload.messageId}`;
 
     await Promise.allSettled(
       eligibleRecipients.map((recipient) =>
@@ -823,7 +823,7 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   public async sendReplyNotification(
-    payload: TTextRoomReplyCreatedPayload,
+    payload: TChatReplyCreatedPayload,
   ): Promise<void> {
     const settings = await this.getUserNotificationSettings(
       payload.recipientId,
@@ -842,7 +842,7 @@ export class NotificationsService implements OnModuleDestroy {
 
     const topic = buildMessageNotificationTopic(payload.messageId);
     const title = `${payload.senderUsername} · #${payload.roomName}`;
-    const url = `/text-room/${payload.roomId}?message=${payload.messageId}`;
+    const url = `/chat/${payload.roomId}?message=${payload.messageId}`;
 
     await this.deliver(payload.recipientId, {
       title,
@@ -866,7 +866,7 @@ export class NotificationsService implements OnModuleDestroy {
   }
 
   public async sendReactionNotification(
-    payload: TTextRoomReactionAddedPayload,
+    payload: TChatReactionAddedPayload,
   ): Promise<void> {
     const settings = await this.getUserNotificationSettings(
       payload.recipientId,
@@ -891,7 +891,7 @@ export class NotificationsService implements OnModuleDestroy {
       ? `${payload.senderUsername} · #${payload.roomName}`
       : payload.senderUsername;
     const url = payload.roomId
-      ? `/text-room/${payload.roomId}?message=${payload.messageId}`
+      ? `/chat/${payload.roomId}?message=${payload.messageId}`
       : `/direct/${payload.senderId}`;
 
     await this.deliver(payload.recipientId, {
@@ -915,9 +915,9 @@ export class NotificationsService implements OnModuleDestroy {
     });
   }
 
-  @OnEvent(TextRoomsDomainEvents.REACTION_ADDED)
+  @OnEvent(ChatDomainEvents.REACTION_ADDED)
   async onReactionNotification(
-    payload: TTextRoomReactionAddedPayload,
+    payload: TChatReactionAddedPayload,
   ): Promise<void> {
     try {
       await this.sendReactionNotification(payload);
@@ -929,10 +929,8 @@ export class NotificationsService implements OnModuleDestroy {
     }
   }
 
-  @OnEvent(TextRoomsDomainEvents.REPLY_CREATED)
-  async onReplyNotification(
-    payload: TTextRoomReplyCreatedPayload,
-  ): Promise<void> {
+  @OnEvent(ChatDomainEvents.REPLY_CREATED)
+  async onReplyNotification(payload: TChatReplyCreatedPayload): Promise<void> {
     try {
       await this.sendReplyNotification(payload);
     } catch (error: unknown) {
@@ -943,9 +941,9 @@ export class NotificationsService implements OnModuleDestroy {
     }
   }
 
-  @OnEvent(TextRoomsDomainEvents.MENTION_CREATED)
+  @OnEvent(ChatDomainEvents.MENTION_CREATED)
   async onMentionNotification(
-    payload: TTextRoomMentionCreatedPayload,
+    payload: TChatMentionCreatedPayload,
   ): Promise<void> {
     try {
       await this.sendMentionNotification(payload);
@@ -957,9 +955,9 @@ export class NotificationsService implements OnModuleDestroy {
     }
   }
 
-  @OnEvent(TextRoomsDomainEvents.DIRECT_MESSAGE_CREATED)
+  @OnEvent(ChatDomainEvents.DIRECT_MESSAGE_CREATED)
   async onDirectMessageNotification(
-    payload: TTextRoomDirectMessageCreatedPayload,
+    payload: TChatDirectMessageCreatedPayload,
   ): Promise<void> {
     try {
       await this.sendDirectMessageNotification(
@@ -1015,9 +1013,9 @@ export class NotificationsService implements OnModuleDestroy {
     }
   }
 
-  @OnEvent(TextRoomsDomainEvents.MESSAGE_DELETED)
+  @OnEvent(ChatDomainEvents.MESSAGE_DELETED)
   async onMessageDeleted(
-    payload: TTextRoomsDomainPayloadMap[typeof TextRoomsDomainEvents.MESSAGE_DELETED],
+    payload: TChatDomainPayloadMap[typeof ChatDomainEvents.MESSAGE_DELETED],
   ): Promise<void> {
     try {
       const topic = buildMessageNotificationTopic(payload.id);
@@ -1057,9 +1055,9 @@ export class NotificationsService implements OnModuleDestroy {
     }
   }
 
-  @OnEvent(TextRoomsDomainEvents.REACTION_REMOVED)
+  @OnEvent(ChatDomainEvents.REACTION_REMOVED)
   async onReactionRemoved(
-    payload: TTextRoomsDomainPayloadMap[typeof TextRoomsDomainEvents.REACTION_REMOVED],
+    payload: TChatDomainPayloadMap[typeof ChatDomainEvents.REACTION_REMOVED],
   ): Promise<void> {
     try {
       const topic = buildReactionNotificationTopic(

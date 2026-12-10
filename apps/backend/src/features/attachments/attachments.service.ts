@@ -21,6 +21,7 @@ import {
   IMediaCounts,
   IMediaGalleryItem,
   IMediaListResponse,
+  isExactlyOneChatTarget,
 } from '@konvoez/shared';
 import { AppException } from '@shared/errors/app.exception';
 import {
@@ -313,6 +314,12 @@ export class AttachmentsService {
     target: { roomId?: number; recipientId?: number },
   ): Promise<Record<string, unknown>> {
     const { roomId, recipientId } = target;
+    if (!isExactlyOneChatTarget(target)) {
+      throw AppException.badRequest(
+        ApiErrorCode.VALIDATION_FAILED,
+        'Either roomId or recipientId must be provided',
+      );
+    }
     if (roomId) {
       await this.roomsFacade.assertCanAccessRoom(user, roomId);
       return { 'm.room': roomId };

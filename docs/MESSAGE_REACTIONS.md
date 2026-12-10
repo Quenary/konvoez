@@ -13,7 +13,7 @@ The app supports emoji reactions on messages in text rooms and direct messages. 
 
 ## Flow
 
-A single endpoint toggles the reaction (`PUT /api/v1/text-rooms/messages/:id/reactions`) and returns the reactions grouped by emoji with their counts and user ids. The server then broadcasts the update to everyone in the chat.
+A single endpoint toggles the reaction (`PUT /api/v1/chat/messages/:id/reactions`) and returns the reactions grouped by emoji with their counts and user ids. The server then broadcasts the update to everyone in the chat.
 
 ```mermaid
 sequenceDiagram
@@ -26,7 +26,7 @@ sequenceDiagram
   alt allowed
     S->>S: Set, switch or remove the reaction
     S-->>A: Grouped reactions
-    S-->>B: text-room:message-reaction-updated
+    S-->>B: message-reaction-updated
   else denied or error
     S-->>A: Error
     A->>A: Roll back

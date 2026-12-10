@@ -58,7 +58,7 @@ export class RoomDetailsDialogComponent {
 
   protected onGoToMessage(messageId: string): void {
     this.close();
-    void this.router.navigate(['/text-room', this.room.id], {
+    void this.router.navigate(['/chat', this.room.id], {
       queryParams: { message: messageId },
     });
   }

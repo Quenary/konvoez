@@ -46,4 +46,7 @@
       {{ _user.fullname }}
     </div>
   }
+  <app-message-draft-slot
+    listItemTrailing
+    [recipientId]="_user.id" />
 </app-list-item>

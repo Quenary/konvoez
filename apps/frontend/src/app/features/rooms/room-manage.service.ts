@@ -42,7 +42,7 @@ export class RoomManageService {
 
     const list =
       room.type === ERoomType.TEXT
-        ? this.roomsStore.textRooms()
+        ? this.roomsStore.chatRooms()
         : this.roomsStore.voiceRooms();
     const currentIndex = list.findIndex((r) => r.id === room.id);
     if (currentIndex === -1) return;
@@ -68,7 +68,7 @@ export class RoomManageService {
 
     const list =
       type === ERoomType.TEXT
-        ? this.roomsStore.textRooms()
+        ? this.roomsStore.chatRooms()
         : this.roomsStore.voiceRooms();
 
     if (

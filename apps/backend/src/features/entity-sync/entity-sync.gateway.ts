@@ -17,7 +17,7 @@ import {
 } from '@konvoez/shared';
 import { AppException } from '@shared/errors/app.exception';
 import { AuthService } from '../auth/auth.service';
-import { UserPresenceService } from '../users/user-presence.service';
+import { UserPresenceService } from './user-presence.service';
 import {
   UsersDomainEvents,
   type TUsersDomainPayloadMap,

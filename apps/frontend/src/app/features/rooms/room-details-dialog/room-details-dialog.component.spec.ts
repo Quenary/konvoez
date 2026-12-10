@@ -115,7 +115,7 @@ describe('RoomDetailsDialogComponent', () => {
     it('navigates to message on onGoToMessage', () => {
       component['onGoToMessage']('msg-123');
       expect(completeWith).toHaveBeenCalled();
-      expect(mockRouter.navigate).toHaveBeenCalledWith(['/text-room', 1], {
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/chat', 1], {
         queryParams: { message: 'msg-123' },
       });
     });

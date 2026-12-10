@@ -57,7 +57,7 @@ export class MobileTabBarComponent {
 
   protected readonly directUnreadCount = this.unreadCountsStore.directTotal;
 
-  protected readonly textRoomsUnreadCount = computed(() =>
+  protected readonly chatRoomsUnreadCount = computed(() =>
     Object.values(this.unreadCountsStore.rooms()).reduce(
       (sum, count) => sum + count,
       0,

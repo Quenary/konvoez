@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { provideStore, Store } from '@ngrx/store';
 import { provideTranslateService } from '@ngx-translate/core';
 import { TuiNotificationService } from '@taiga-ui/core';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { ChatApiService } from '@core/api/chat-api.service';
 import { AttachmentsApiService } from '@core/chat/outgoing/attachments-api.service';
 import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
@@ -14,11 +14,11 @@ import { PinnedChatStore } from './pinned-chat.store';
 import { OutgoingMessagesStore } from '@core/chat/outgoing/outgoing-messages.store';
 import {
   EMessageKind,
-  ETextRoomEvent,
+  EChatEvent,
   IPinnedMessageListResponse,
-  ITextRoomListResponse,
-  ITextRoomMessage,
-  ITextRoomReactionGroup,
+  IChatListResponse,
+  IChatMessage,
+  IChatReactionGroup,
   MESSAGE_PAGE_SIZE,
   IUserFull,
 } from '@konvoez/shared';
@@ -102,7 +102,7 @@ describe('ChatStore', () => {
     pendingEmail: null,
   };
 
-  const message1: ITextRoomMessage = {
+  const message1: IChatMessage = {
     id: 'msg-1',
     senderId: 1,
     senderUsername: 'alice',
@@ -122,7 +122,7 @@ describe('ChatStore', () => {
     pinnedById: null,
   };
 
-  const message2WithReply: ITextRoomMessage = {
+  const message2WithReply: IChatMessage = {
     id: 'msg-2',
     senderId: 2,
     senderUsername: 'bob',
@@ -149,7 +149,7 @@ describe('ChatStore', () => {
   };
 
   function mockListResponse(
-    items: ITextRoomMessage[],
+    items: IChatMessage[],
     overrides: Partial<IPinnedMessageListResponse> = {},
   ): IPinnedMessageListResponse {
     return {
@@ -208,7 +208,7 @@ describe('ChatStore', () => {
           provide: AttachmentsApiService,
           useValue: { upload: vi.fn(), delete: vi.fn(() => of(undefined)) },
         },
-        { provide: TextRoomSocketToken, useValue: mockSocket },
+        { provide: ChatSocketToken, useValue: mockSocket },
         { provide: TuiNotificationService, useValue: mockNotifications },
         { provide: UnreadCountsStore, useValue: unreadCountsStore },
         { provide: MessageReadQueueService, useValue: messageReadQueueService },
@@ -248,7 +248,7 @@ describe('ChatStore', () => {
     store.join({ kind: 'room', id: 10 });
 
     expect(store.target()).toEqual({ kind: 'room', id: 10 });
-    expect(mockSocket.emit).toHaveBeenCalledWith(ETextRoomEvent.JOIN, {
+    expect(mockSocket.emit).toHaveBeenCalledWith(EChatEvent.JOIN, {
       roomId: 10,
       recipientId: null,
     });
@@ -275,7 +275,7 @@ describe('ChatStore', () => {
 
     store.leave();
 
-    expect(mockSocket.emit).toHaveBeenCalledWith(ETextRoomEvent.LEAVE, {});
+    expect(mockSocket.emit).toHaveBeenCalledWith(EChatEvent.LEAVE, {});
     expect(store.target()).toBeNull();
     expect(store.messages()).toEqual([]);
     expect(unreadCountsStore.clearActiveChat).toHaveBeenCalled();
@@ -313,7 +313,7 @@ describe('ChatStore', () => {
   });
 
   it('should fetch aroundId directly when join is called with initialMessageId', () => {
-    const remoteMessage: ITextRoomMessage = {
+    const remoteMessage: IChatMessage = {
       id: 'msg-remote-initial',
       senderId: 3,
       senderUsername: 'charlie',
@@ -351,7 +351,7 @@ describe('ChatStore', () => {
   it('should fetch aroundId and scroll if jumpToMessage targets unloaded message', () => {
     store.join({ kind: 'room', id: 10 });
 
-    const remoteMessage: ITextRoomMessage = {
+    const remoteMessage: IChatMessage = {
       id: 'msg-remote-99',
       senderId: 3,
       senderUsername: 'charlie',
@@ -388,7 +388,7 @@ describe('ChatStore', () => {
   it('holds prefetch while a jump reloads the window and bumps its version', () => {
     store.join({ kind: 'room', id: 10 });
     const version = store.windowVersion();
-    const response$ = new Subject<ITextRoomListResponse>();
+    const response$ = new Subject<IChatListResponse>();
     apiService.list.mockReturnValue(response$);
 
     store.jumpToMessage('msg-remote-50');
@@ -438,12 +438,12 @@ describe('ChatStore', () => {
   });
 
   describe('response after a chat switch', () => {
-    const stale: ITextRoomMessage = {
+    const stale: IChatMessage = {
       ...message1,
       id: 'msg-stale',
       content: 'From the previous chat',
     };
-    const fresh: ITextRoomMessage = {
+    const fresh: IChatMessage = {
       ...message1,
       id: 'msg-fresh',
       roomId: 20,
@@ -465,7 +465,7 @@ describe('ChatStore', () => {
         ),
       );
       store.join({ kind: 'room', id: 10 });
-      const delayed$ = new Subject<ITextRoomListResponse>();
+      const delayed$ = new Subject<IChatListResponse>();
       apiService.list.mockReturnValueOnce(delayed$);
       request();
 
@@ -487,7 +487,7 @@ describe('ChatStore', () => {
 
     it('is dropped after leaving the chat', () => {
       store.join({ kind: 'room', id: 10 });
-      const delayed$ = new Subject<ITextRoomListResponse>();
+      const delayed$ = new Subject<IChatListResponse>();
       apiService.list.mockReturnValueOnce(delayed$);
       store.jumpToMessage('msg-far');
       expect(store.reloadingWindow()).toBe(true);
@@ -504,7 +504,7 @@ describe('ChatStore', () => {
         of(mockListResponse([message1], { hasMoreBefore: true })),
       );
       store.join({ kind: 'room', id: 10 });
-      apiService.list.mockReturnValueOnce(new Subject<ITextRoomListResponse>());
+      apiService.list.mockReturnValueOnce(new Subject<IChatListResponse>());
       store.loadOlder();
 
       store.join({ kind: 'room', id: 20 });
@@ -518,7 +518,7 @@ describe('ChatStore', () => {
   });
 
   it('should fall back to latest messages when join is called with missing initialMessageId', () => {
-    const latestMessage: ITextRoomMessage = {
+    const latestMessage: IChatMessage = {
       id: 'msg-latest-1',
       senderId: 3,
       senderUsername: 'charlie',
@@ -583,7 +583,7 @@ describe('ChatStore', () => {
     store.join({ kind: 'room', id: 10 });
     store.setReplyToMessageId('msg-1');
 
-    const createdServerMessage: ITextRoomMessage = {
+    const createdServerMessage: IChatMessage = {
       id: 'msg-created-real',
       senderId: 1,
       senderUsername: 'alice',
@@ -608,7 +608,7 @@ describe('ChatStore', () => {
         isDeleted: false,
       },
     };
-    const create$ = new Subject<ITextRoomMessage>();
+    const create$ = new Subject<IChatMessage>();
     apiService.create.mockReturnValue(create$.asObservable());
 
     store.createMessage({
@@ -654,7 +654,7 @@ describe('ChatStore', () => {
   it('should retry failed pending create message', () => {
     store.join({ kind: 'room', id: 10 });
 
-    const create$ = new Subject<ITextRoomMessage>();
+    const create$ = new Subject<IChatMessage>();
     apiService.create.mockReturnValue(create$.asObservable());
 
     store.createMessage({
@@ -677,7 +677,7 @@ describe('ChatStore', () => {
         ?.isPendingCreate,
     ).toBe(true);
 
-    const retry$ = new Subject<ITextRoomMessage>();
+    const retry$ = new Subject<IChatMessage>();
     apiService.create.mockReturnValue(retry$.asObservable());
     apiService.create.mockClear();
 
@@ -727,7 +727,7 @@ describe('ChatStore', () => {
     expect(store.entityMap()['msg-2']?.replyTo?.isDeleted).toBe(false);
 
     // Socket broadcasts MESSAGE_DELETED for msg-1
-    mockSocket.emit(ETextRoomEvent.MESSAGE_DELETED, { id: 'msg-1' });
+    mockSocket.emit(EChatEvent.MESSAGE_DELETED, { id: 'msg-1' });
 
     // msg-1 is removed
     expect(store.entityMap()['msg-1']).toBeUndefined();
@@ -742,7 +742,7 @@ describe('ChatStore', () => {
     store.join({ kind: 'room', id: 10 });
     store.setEditableMessageId('msg-1');
 
-    const updatedMessage: ITextRoomMessage = {
+    const updatedMessage: IChatMessage = {
       ...message1,
       content: 'Updated content',
       updatedAt: new Date('2026-09-15T00:10:00.000Z'),
@@ -863,7 +863,7 @@ describe('ChatStore', () => {
     it('should append new message from socket when search is inactive', () => {
       store.join({ kind: 'room', id: 10 });
 
-      const newSocketMessage: ITextRoomMessage = {
+      const newSocketMessage: IChatMessage = {
         id: 'msg-socket-new',
         senderId: 4,
         senderUsername: 'david',
@@ -883,7 +883,7 @@ describe('ChatStore', () => {
         pinnedById: null,
       };
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, newSocketMessage);
+      mockSocket.emit(EChatEvent.MESSAGE_CREATED, newSocketMessage);
       expect(store.entityMap()['msg-socket-new']).toBeTruthy();
     });
 
@@ -891,7 +891,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       store.setSearchQuery('specific search');
 
-      const incomingIrrelevantMessage: ITextRoomMessage = {
+      const incomingIrrelevantMessage: IChatMessage = {
         id: 'msg-socket-irrelevant',
         senderId: 4,
         senderUsername: 'david',
@@ -911,17 +911,14 @@ describe('ChatStore', () => {
         pinnedById: null,
       };
 
-      mockSocket.emit(
-        ETextRoomEvent.MESSAGE_CREATED,
-        incomingIrrelevantMessage,
-      );
+      mockSocket.emit(EChatEvent.MESSAGE_CREATED, incomingIrrelevantMessage);
       expect(store.entityMap()['msg-socket-irrelevant']).toBeUndefined();
     });
 
     it('should update message content without changing read state on MESSAGE_EDITED', () => {
       store.join({ kind: 'room', id: 10 });
 
-      const editedMessage: ITextRoomMessage = {
+      const editedMessage: IChatMessage = {
         ...message1,
         content: 'Edited via socket event',
         updatedAt: new Date('2026-09-15T00:20:00.000Z'),
@@ -930,7 +927,7 @@ describe('ChatStore', () => {
         clientId: null,
       };
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_EDITED, editedMessage);
+      mockSocket.emit(EChatEvent.MESSAGE_EDITED, editedMessage);
       expect(store.entityMap()['msg-1'].content).toBe(
         'Edited via socket event',
       );
@@ -941,7 +938,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       const initialEntities = store.entities();
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_EDITED, {
+      mockSocket.emit(EChatEvent.MESSAGE_EDITED, {
         ...message1,
         id: 'unloaded-message',
         content: 'Edited outside the loaded window',
@@ -954,7 +951,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       const initialMessageCount = store.messages().length;
 
-      const directMessage: ITextRoomMessage = {
+      const directMessage: IChatMessage = {
         id: 'msg-direct-incoming',
         senderId: 99,
         senderUsername: 'eve',
@@ -974,11 +971,11 @@ describe('ChatStore', () => {
         pinnedById: null,
       };
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, directMessage);
+      mockSocket.emit(EChatEvent.MESSAGE_CREATED, directMessage);
       expect(store.messages().length).toBe(initialMessageCount);
       expect(store.entityMap()['msg-direct-incoming']).toBeUndefined();
 
-      const otherRoomMessage: ITextRoomMessage = {
+      const otherRoomMessage: IChatMessage = {
         id: 'msg-other-room',
         senderId: 2,
         senderUsername: 'bob',
@@ -998,7 +995,7 @@ describe('ChatStore', () => {
         pinnedById: null,
       };
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, otherRoomMessage);
+      mockSocket.emit(EChatEvent.MESSAGE_CREATED, otherRoomMessage);
       expect(store.messages().length).toBe(initialMessageCount);
       expect(store.entityMap()['msg-other-room']).toBeUndefined();
     });
@@ -1006,7 +1003,7 @@ describe('ChatStore', () => {
     it('should append direct message from socket when direct chat is active', () => {
       store.join({ kind: 'direct', id: 99 });
 
-      const directMessage: ITextRoomMessage = {
+      const directMessage: IChatMessage = {
         id: 'msg-direct-active',
         senderId: 99,
         senderUsername: 'eve',
@@ -1026,7 +1023,7 @@ describe('ChatStore', () => {
         pinnedById: null,
       };
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, directMessage);
+      mockSocket.emit(EChatEvent.MESSAGE_CREATED, directMessage);
       expect(store.entityMap()['msg-direct-active']).toBeTruthy();
     });
   });
@@ -1054,7 +1051,7 @@ describe('ChatStore', () => {
 
       reconnect();
 
-      expect(mockSocket.emit).toHaveBeenCalledWith(ETextRoomEvent.JOIN, {
+      expect(mockSocket.emit).toHaveBeenCalledWith(EChatEvent.JOIN, {
         roomId: 10,
         recipientId: null,
       });
@@ -1092,7 +1089,7 @@ describe('ChatStore', () => {
 
       expect(apiService.list).not.toHaveBeenCalled();
       expect(mockSocket.emit).not.toHaveBeenCalledWith(
-        ETextRoomEvent.JOIN,
+        EChatEvent.JOIN,
         expect.anything(),
       );
     });
@@ -1172,7 +1169,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       apiService.list.mockClear();
 
-      const response$ = new Subject<ITextRoomListResponse>();
+      const response$ = new Subject<IChatListResponse>();
       apiService.list.mockReturnValue(response$.asObservable());
 
       store.requestPrevPage();
@@ -1258,7 +1255,7 @@ describe('ChatStore', () => {
     it('should join direct message chat with recipientId', () => {
       store.join({ kind: 'direct', id: 99 });
       expect(store.target()).toEqual({ kind: 'direct', id: 99 });
-      expect(mockSocket.emit).toHaveBeenCalledWith(ETextRoomEvent.JOIN, {
+      expect(mockSocket.emit).toHaveBeenCalledWith(EChatEvent.JOIN, {
         roomId: null,
         recipientId: 99,
       });
@@ -1308,7 +1305,7 @@ describe('ChatStore', () => {
     it('hides an outgoing row once the server message with the same clientId arrives', () => {
       store.join({ kind: 'room', id: 10 });
       sendOutgoing('temp-dup', 10);
-      mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, {
+      mockSocket.emit(EChatEvent.MESSAGE_CREATED, {
         ...message1,
         id: 'msg-server',
         clientId: 'temp-dup',
@@ -1327,7 +1324,7 @@ describe('ChatStore', () => {
       const resolve = vi.spyOn(outgoing, 'resolve');
       store.join({ kind: 'room', id: 10 });
       store.setSearchQuery('First');
-      mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, {
+      mockSocket.emit(EChatEvent.MESSAGE_CREATED, {
         ...message1,
         id: 'msg-elsewhere',
         roomId: 99,
@@ -1369,8 +1366,8 @@ describe('ChatStore', () => {
     it('should queue rapid successive clicks sequentially with concatMap', () => {
       store.join({ kind: 'room', id: 10 });
       const calls: string[] = [];
-      const first$ = new Subject<ITextRoomReactionGroup[]>();
-      const second$ = new Subject<ITextRoomReactionGroup[]>();
+      const first$ = new Subject<IChatReactionGroup[]>();
+      const second$ = new Subject<IChatReactionGroup[]>();
 
       apiService.toggleReaction.mockImplementation(
         (_msgId: string, emoji: string) => {
@@ -1400,7 +1397,7 @@ describe('ChatStore', () => {
     it('should update reactions when MESSAGE_REACTION_UPDATED event is received', () => {
       store.join({ kind: 'room', id: 10 });
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_REACTION_UPDATED, {
+      mockSocket.emit(EChatEvent.MESSAGE_REACTION_UPDATED, {
         messageId: 'msg-1',
         roomId: 10,
         recipientId: null,
@@ -1419,7 +1416,7 @@ describe('ChatStore', () => {
       expect(store.entityMap()['msg-1'].isRead).toBe(false);
       expect(store.entityMap()['msg-2'].isRead).toBe(false);
 
-      mockSocket.emit(ETextRoomEvent.MESSAGES_READ, {
+      mockSocket.emit(EChatEvent.MESSAGES_READ, {
         readerId: 2,
         roomId: 10,
         recipientId: null,
@@ -1436,7 +1433,7 @@ describe('ChatStore', () => {
       expect(store.entityMap()['msg-1'].isRead).toBe(false);
       expect(store.entityMap()['msg-2'].isRead).toBe(false);
 
-      mockSocket.emit(ETextRoomEvent.MESSAGES_READ, {
+      mockSocket.emit(EChatEvent.MESSAGES_READ, {
         readerId: currentUser.id,
         roomId: 10,
         recipientId: null,
@@ -1451,7 +1448,7 @@ describe('ChatStore', () => {
     it('should mark messages as isRead up to maxMessageId', () => {
       store.join({ kind: 'room', id: 10 });
 
-      mockSocket.emit(ETextRoomEvent.MESSAGES_READ, {
+      mockSocket.emit(EChatEvent.MESSAGES_READ, {
         readerId: currentUser.id,
         roomId: 10,
         recipientId: null,
@@ -1465,7 +1462,7 @@ describe('ChatStore', () => {
     it('should ignore MESSAGES_READ event for a different room', () => {
       store.join({ kind: 'room', id: 10 });
 
-      mockSocket.emit(ETextRoomEvent.MESSAGES_READ, {
+      mockSocket.emit(EChatEvent.MESSAGES_READ, {
         readerId: currentUser.id,
         roomId: 999,
         recipientId: null,
@@ -1530,7 +1527,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       apiService.list.mockClear();
 
-      const olderMessage: ITextRoomMessage = {
+      const olderMessage: IChatMessage = {
         ...message1,
         id: 'msg-older-0',
         createdAt: new Date('2026-09-14T00:00:00.000Z'),
@@ -1568,7 +1565,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       apiService.list.mockClear();
 
-      const newerMessage: ITextRoomMessage = {
+      const newerMessage: IChatMessage = {
         ...message2WithReply,
         id: 'msg-newer-3',
         createdAt: new Date('2026-09-17T00:00:00.000Z'),
@@ -1600,7 +1597,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       apiService.list.mockClear();
 
-      const latestMessage: ITextRoomMessage = {
+      const latestMessage: IChatMessage = {
         ...message2WithReply,
         id: 'msg-latest-99',
         createdAt: new Date('2026-09-20T00:00:00.000Z'),
@@ -1636,7 +1633,7 @@ describe('ChatStore', () => {
       const counts = { total: 0, byRoom: {}, bySender: {} };
       apiService.readAll.mockReturnValue(of(counts));
 
-      const latestMessage: ITextRoomMessage = {
+      const latestMessage: IChatMessage = {
         ...message2WithReply,
         id: 'msg-latest-99',
         createdAt: new Date('2026-09-20T00:00:00.000Z'),
@@ -1681,7 +1678,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       apiService.list.mockClear();
 
-      const response$ = new Subject<ITextRoomListResponse>();
+      const response$ = new Subject<IChatListResponse>();
       apiService.list.mockReturnValue(response$.asObservable());
 
       expect(store.loadingOlder()).toBe(false);
@@ -1723,7 +1720,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       apiService.list.mockClear();
 
-      const response$ = new Subject<ITextRoomListResponse>();
+      const response$ = new Subject<IChatListResponse>();
       apiService.list.mockReturnValue(response$.asObservable());
 
       expect(store.loadingNewer()).toBe(false);
@@ -1874,7 +1871,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       apiService.list.mockClear();
 
-      const response$ = new Subject<ITextRoomListResponse>();
+      const response$ = new Subject<IChatListResponse>();
       apiService.list.mockReturnValue(response$.asObservable());
       store.requestPrevPage();
       expect(store.loadingOlder()).toBe(true);
@@ -1896,7 +1893,7 @@ describe('ChatStore', () => {
       const readAll$ = new Subject<typeof counts>();
       apiService.readAll.mockReturnValue(readAll$.asObservable());
 
-      const list$ = new Subject<ITextRoomListResponse>();
+      const list$ = new Subject<IChatListResponse>();
       apiService.list.mockReturnValue(list$.asObservable());
 
       store.readAllAndJumpToLatest();
@@ -1928,7 +1925,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       expect(store.hasMoreAfter()).toBe(true);
 
-      const liveMessage: ITextRoomMessage = {
+      const liveMessage: IChatMessage = {
         id: 'msg-live-100',
         content: '<p>Live message</p>',
         senderId: 99,
@@ -1948,7 +1945,7 @@ describe('ChatStore', () => {
         pinnedById: null,
       };
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, liveMessage);
+      mockSocket.emit(EChatEvent.MESSAGE_CREATED, liveMessage);
 
       expect(store.entityMap()['msg-live-100']).toBeUndefined();
       expect(store.missedLiveWhileBehind()).toBe(true);
@@ -1965,8 +1962,8 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       apiService.list.mockClear();
 
-      const firstPage$ = new Subject<ITextRoomListResponse>();
-      const missedMessage: ITextRoomMessage = {
+      const firstPage$ = new Subject<IChatListResponse>();
+      const missedMessage: IChatMessage = {
         ...message2WithReply,
         id: 'msg-missed-live',
         createdAt: new Date('2026-09-21T00:00:00.000Z'),
@@ -1978,7 +1975,7 @@ describe('ChatStore', () => {
         );
 
       store.loadNewer();
-      mockSocket.emit(ETextRoomEvent.MESSAGE_CREATED, missedMessage);
+      mockSocket.emit(EChatEvent.MESSAGE_CREATED, missedMessage);
       expect(store.missedLiveWhileBehind()).toBe(true);
       expect(store.entityMap()['msg-missed-live']).toBeUndefined();
 
@@ -2037,21 +2034,21 @@ describe('ChatStore', () => {
   });
 
   describe('pinned messages', () => {
-    const pinned1: ITextRoomMessage = {
+    const pinned1: IChatMessage = {
       ...message1,
       id: 'pin-1',
       createdAt: new Date('2026-09-15T00:00:00.000Z'),
       pinnedAt: new Date('2026-09-16T00:00:00.000Z'),
       pinnedById: 1,
     };
-    const pinned2: ITextRoomMessage = {
+    const pinned2: IChatMessage = {
       ...message2WithReply,
       id: 'pin-2',
       createdAt: new Date('2026-09-15T00:02:00.000Z'),
       pinnedAt: new Date('2026-09-16T00:01:00.000Z'),
       pinnedById: 2,
     };
-    const pinned3: ITextRoomMessage = {
+    const pinned3: IChatMessage = {
       ...message1,
       id: 'pin-3',
       content: 'Third pin',
@@ -2165,7 +2162,7 @@ describe('ChatStore', () => {
     it('follows the pin older than the viewport and stays on the oldest', () => {
       const older = { ...pinned1, id: 'old-pin' };
       const newer = { ...pinned3, id: 'new-pin' };
-      const tail: ITextRoomMessage = {
+      const tail: IChatMessage = {
         ...message1,
         id: 'tail',
         createdAt: new Date('2026-09-15T00:10:00.000Z'),
@@ -2425,7 +2422,7 @@ describe('ChatStore', () => {
 
     it('pins, unpins, and unpins all via API and updates entities and the banner', () => {
       store.join({ kind: 'room', id: 10 });
-      const serviceMsg: ITextRoomMessage = {
+      const serviceMsg: IChatMessage = {
         ...message1,
         id: 'svc-1',
         kind: 'MESSAGE_PINNED' as never,
@@ -2439,7 +2436,7 @@ describe('ChatStore', () => {
           isDeleted: false,
         },
       };
-      const pinnedCopy: ITextRoomMessage = {
+      const pinnedCopy: IChatMessage = {
         ...message1,
         pinnedAt: new Date('2026-09-16T00:00:00.000Z'),
         pinnedById: 1,
@@ -2482,19 +2479,19 @@ describe('ChatStore', () => {
     it('syncs messages on socket MESSAGE_PINNED, MESSAGE_UNPINNED, MESSAGES_UNPINNED_ALL, MESSAGE_EDITED, and MESSAGE_DELETED', () => {
       store.join({ kind: 'room', id: 10 });
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+      mockSocket.emit(EChatEvent.MESSAGE_PINNED, {
         message: pinned1,
         serviceMessage: null,
       });
       expect(pinnedStore.count()).toBe(1);
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_EDITED, {
+      mockSocket.emit(EChatEvent.MESSAGE_EDITED, {
         ...pinned1,
         content: 'Updated pin text',
       });
       expect(pinnedStore.activeMessage()?.content).toBe('Updated pin text');
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_UNPINNED, {
+      mockSocket.emit(EChatEvent.MESSAGE_UNPINNED, {
         messageId: 'pin-1',
         roomId: 10,
         recipientId: null,
@@ -2502,23 +2499,23 @@ describe('ChatStore', () => {
       });
       expect(pinnedStore.count()).toBe(0);
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+      mockSocket.emit(EChatEvent.MESSAGE_PINNED, {
         message: pinned1,
         serviceMessage: null,
       });
-      mockSocket.emit(ETextRoomEvent.MESSAGES_UNPINNED_ALL, {
+      mockSocket.emit(EChatEvent.MESSAGES_UNPINNED_ALL, {
         roomId: 10,
         recipientId: null,
         actorId: 1,
       });
       expect(pinnedStore.count()).toBe(0);
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+      mockSocket.emit(EChatEvent.MESSAGE_PINNED, {
         message: { ...message1, pinnedAt: new Date(), pinnedById: 1 },
         serviceMessage: null,
       });
       expect(pinnedStore.count()).toBe(1);
-      mockSocket.emit(ETextRoomEvent.MESSAGE_DELETED, { id: message1.id });
+      mockSocket.emit(EChatEvent.MESSAGE_DELETED, { id: message1.id });
       expect(pinnedStore.count()).toBe(0);
     });
 
@@ -2544,7 +2541,7 @@ describe('ChatStore', () => {
       pinnedStore.openPinnedView();
       expect(pinnedStore.messages().map((item) => item.id)).toEqual(['pin-2']);
 
-      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+      mockSocket.emit(EChatEvent.MESSAGE_PINNED, {
         message: pinned1,
         serviceMessage: null,
       });
@@ -2555,7 +2552,7 @@ describe('ChatStore', () => {
         ...pinned3,
         createdAt: new Date('2026-09-15T00:10:00.000Z'),
       };
-      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+      mockSocket.emit(EChatEvent.MESSAGE_PINNED, {
         message: newer,
         serviceMessage: null,
       });
@@ -2568,7 +2565,7 @@ describe('ChatStore', () => {
 
     it('counts an actor pin once when the socket echoes it', () => {
       store.join({ kind: 'room', id: 10 });
-      const pinnedCopy: ITextRoomMessage = {
+      const pinnedCopy: IChatMessage = {
         ...message1,
         pinnedAt: new Date('2026-09-16T00:00:00.000Z'),
         pinnedById: 1,
@@ -2578,7 +2575,7 @@ describe('ChatStore', () => {
       );
 
       pinnedStore.pinMessage(message1.id);
-      mockSocket.emit(ETextRoomEvent.MESSAGE_PINNED, {
+      mockSocket.emit(EChatEvent.MESSAGE_PINNED, {
         message: pinnedCopy,
         serviceMessage: null,
       });
@@ -2601,8 +2598,8 @@ describe('ChatStore', () => {
         recipientId: null,
         senderId: 2,
       };
-      mockSocket.emit(ETextRoomEvent.MESSAGE_UNPINNED, payload);
-      mockSocket.emit(ETextRoomEvent.MESSAGE_UNPINNED, payload);
+      mockSocket.emit(EChatEvent.MESSAGE_UNPINNED, payload);
+      mockSocket.emit(EChatEvent.MESSAGE_UNPINNED, payload);
 
       expect(pinnedStore.count()).toBe(1);
       expect(pinnedStore.activeMessage()?.id).toBe('pin-2');
@@ -2624,7 +2621,7 @@ describe('ChatStore', () => {
       apiService.list.mockClear();
 
       pinnedStore.unpinMessage('pin-2');
-      mockSocket.emit(ETextRoomEvent.MESSAGE_UNPINNED, {
+      mockSocket.emit(EChatEvent.MESSAGE_UNPINNED, {
         messageId: 'pin-2',
         roomId: 10,
         recipientId: null,

@@ -290,6 +290,9 @@ ROOMS:
       ONE: '{{count}} audio'
       OTHER: '{{count}} audio'
 CHAT:
+  DRAFT_HINT: |
+    Draft:
+    {{content}}
   ATTACHMENT_DELETED: File deleted
   MENTION_EVERYONE_HINT: Notify everyone in this room
   MENTION_UNKNOWN: unknown
@@ -683,6 +686,7 @@ ERRORS:
   REPLY_TARGET_FOREIGN: Cannot reply to a message from another room
   PINNED_MESSAGES_LIMIT_REACHED: Maximum number of pinned messages reached for this chat
   MESSAGE_SERVICE_ACTION_FORBIDDEN: This action is not allowed on a service message
+  DRAFT_CONFLICT: Draft was updated on another device
   ATTACHMENTS_DISABLED: Attachments are disabled on this server
   ATTACHMENTS_UNAVAILABLE: Some attachments are no longer available
   ATTACHMENTS_TOO_MANY: Too many attachments for a single message

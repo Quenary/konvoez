@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TuiHint, TuiIcon, TuiScrollbar } from '@taiga-ui/core';
-import { ITextRoomReactionGroup } from '@konvoez/shared';
+import { IChatReactionGroup } from '@konvoez/shared';
 import {
   EMOJI_CATEGORIES,
   getRecentEmojis,
@@ -32,7 +32,7 @@ export class ChatMessageReactionsBarComponent {
   private readonly elementRef = inject(ElementRef<HTMLElement>);
 
   // 2. Other fields from public to private
-  public readonly reactions = input<ITextRoomReactionGroup[]>([]);
+  public readonly reactions = input<IChatReactionGroup[]>([]);
   public readonly currentUserId = input<number | null>(null);
 
   public readonly react = output<string>();

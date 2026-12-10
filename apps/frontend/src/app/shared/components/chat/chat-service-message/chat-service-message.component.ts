@@ -14,7 +14,7 @@ import {
   TuiOption,
 } from '@taiga-ui/core';
 import { TuiAutoColorPipe } from '@taiga-ui/kit';
-import { canDeleteTextRoomMessage } from '@konvoez/shared';
+import { canDeleteChatMessage } from '@konvoez/shared';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { RolesStore } from '@core/stores/roles.store';
 import { UsersStore } from '@core/stores/users.store';
@@ -65,7 +65,7 @@ export class ChatServiceMessageComponent {
   );
 
   protected readonly canDelete = computed(() =>
-    canDeleteTextRoomMessage(this.message(), this.currentUser()),
+    canDeleteChatMessage(this.message(), this.currentUser()),
   );
 
   protected onTargetClick(): void {

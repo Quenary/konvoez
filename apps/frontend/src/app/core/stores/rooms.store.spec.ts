@@ -19,7 +19,7 @@ describe('RoomsStore', () => {
   };
   let mockNotifications: { open: ReturnType<typeof vi.fn> };
 
-  const textRoom: IRoom = {
+  const chatRoom: IRoom = {
     id: 10,
     name: 'general',
     type: ERoomType.TEXT,
@@ -49,18 +49,18 @@ describe('RoomsStore', () => {
     updatedAt: null,
   };
 
-  const betaTextRoom: IRoom = {
-    ...textRoom,
+  const betaChatRoom: IRoom = {
+    ...chatRoom,
     id: 11,
     name: 'beta',
   };
 
   beforeEach(() => {
     apiService = {
-      list: vi.fn().mockReturnValue(of([betaTextRoom, textRoom, voiceRoom])),
-      read: vi.fn().mockReturnValue(of(textRoom)),
-      create: vi.fn().mockReturnValue(of(betaTextRoom)),
-      update: vi.fn().mockReturnValue(of({ ...textRoom, name: 'renamed' })),
+      list: vi.fn().mockReturnValue(of([betaChatRoom, chatRoom, voiceRoom])),
+      read: vi.fn().mockReturnValue(of(chatRoom)),
+      create: vi.fn().mockReturnValue(of(betaChatRoom)),
+      update: vi.fn().mockReturnValue(of({ ...chatRoom, name: 'renamed' })),
       remove: vi.fn().mockReturnValue(of(undefined)),
       reorder: vi.fn().mockReturnValue(of([])),
     };
@@ -94,55 +94,55 @@ describe('RoomsStore', () => {
 
     expect(apiService.list).toHaveBeenCalled();
     expect(store.entities()).toHaveLength(3);
-    expect(store.textRooms().map((r) => r.name)).toEqual(['beta', 'general']);
+    expect(store.chatRooms().map((r) => r.name)).toEqual(['beta', 'general']);
     expect(store.voiceRooms()).toEqual([voiceRoom]);
   });
 
   it('should load one room', () => {
-    store.loadOne(textRoom.id);
+    store.loadOne(chatRoom.id);
 
-    expect(apiService.read).toHaveBeenCalledWith(textRoom.id);
-    expect(store.entityMap()[textRoom.id]).toEqual(textRoom);
+    expect(apiService.read).toHaveBeenCalledWith(chatRoom.id);
+    expect(store.entityMap()[chatRoom.id]).toEqual(chatRoom);
   });
 
   it('should create and upsert a room', () => {
     store.create({ name: 'beta', type: ERoomType.TEXT });
 
     expect(apiService.create).toHaveBeenCalled();
-    expect(store.entityMap()[betaTextRoom.id]).toEqual(betaTextRoom);
+    expect(store.entityMap()[betaChatRoom.id]).toEqual(betaChatRoom);
   });
 
   it('should update a room', () => {
-    store.upsertOne(textRoom);
-    store.update({ id: textRoom.id, room: { name: 'renamed' } });
+    store.upsertOne(chatRoom);
+    store.update({ id: chatRoom.id, room: { name: 'renamed' } });
 
-    expect(apiService.update).toHaveBeenCalledWith(textRoom.id, {
+    expect(apiService.update).toHaveBeenCalledWith(chatRoom.id, {
       name: 'renamed',
     });
-    expect(store.entityMap()[textRoom.id]?.name).toBe('renamed');
+    expect(store.entityMap()[chatRoom.id]?.name).toBe('renamed');
   });
 
   it('should remove a room via API', () => {
-    store.upsertOne(textRoom);
+    store.upsertOne(chatRoom);
 
-    store.remove(textRoom.id);
+    store.remove(chatRoom.id);
 
-    expect(apiService.remove).toHaveBeenCalledWith(textRoom.id);
-    expect(store.entityMap()[textRoom.id]).toBeUndefined();
+    expect(apiService.remove).toHaveBeenCalledWith(chatRoom.id);
+    expect(store.entityMap()[chatRoom.id]).toBeUndefined();
   });
 
   it('should remove one entity', () => {
-    store.upsertOne(textRoom);
+    store.upsertOne(chatRoom);
     store.upsertOne(voiceRoom);
 
-    store.removeOne(textRoom.id);
+    store.removeOne(chatRoom.id);
 
-    expect(store.entityMap()[textRoom.id]).toBeUndefined();
+    expect(store.entityMap()[chatRoom.id]).toBeUndefined();
     expect(store.entityMap()[voiceRoom.id]).toBeDefined();
   });
 
   it('should clear all entities on clear()', () => {
-    store.upsertOne(textRoom);
+    store.upsertOne(chatRoom);
     store.upsertOne(voiceRoom);
 
     store.clear();
@@ -152,7 +152,7 @@ describe('RoomsStore', () => {
   });
 
   it('should show notification and keep entities on loadAll error', () => {
-    store.upsertOne(textRoom);
+    store.upsertOne(chatRoom);
     apiService.list.mockReturnValue(
       throwError(() => new Error('Server error')),
     );
@@ -164,59 +164,59 @@ describe('RoomsStore', () => {
   });
 
   it('handles concurrent removes and updates state for both', () => {
-    store.upsertOne(textRoom);
+    store.upsertOne(chatRoom);
     store.upsertOne(voiceRoom);
 
-    store.remove(textRoom.id);
+    store.remove(chatRoom.id);
     store.remove(voiceRoom.id);
 
-    expect(apiService.remove).toHaveBeenCalledWith(textRoom.id);
+    expect(apiService.remove).toHaveBeenCalledWith(chatRoom.id);
     expect(apiService.remove).toHaveBeenCalledWith(voiceRoom.id);
-    expect(store.entityMap()[textRoom.id]).toBeUndefined();
+    expect(store.entityMap()[chatRoom.id]).toBeUndefined();
     expect(store.entityMap()[voiceRoom.id]).toBeUndefined();
   });
 
   it('shows one notification when concurrent removes fail with the same error', () => {
-    store.upsertOne(textRoom);
+    store.upsertOne(chatRoom);
     store.upsertOne(voiceRoom);
 
     apiService.remove.mockReturnValue(
       throwError(() => new Error('Delete failed')),
     );
 
-    store.remove(textRoom.id);
+    store.remove(chatRoom.id);
     store.remove(voiceRoom.id);
 
     expect(mockNotifications.open).toHaveBeenCalledTimes(1);
-    expect(store.entityMap()[textRoom.id]).toEqual(textRoom);
+    expect(store.entityMap()[chatRoom.id]).toEqual(chatRoom);
     expect(store.entityMap()[voiceRoom.id]).toEqual(voiceRoom);
   });
 
   it('handles concurrent creates and upserts both entities', () => {
-    const anotherRoom: IRoom = { ...betaTextRoom, id: 99, name: 'other' };
+    const anotherRoom: IRoom = { ...betaChatRoom, id: 99, name: 'other' };
     apiService.create
-      .mockReturnValueOnce(of(betaTextRoom))
+      .mockReturnValueOnce(of(betaChatRoom))
       .mockReturnValueOnce(of(anotherRoom));
 
     store.create({ name: 'beta', type: ERoomType.TEXT });
     store.create({ name: 'other', type: ERoomType.TEXT });
 
-    expect(store.entityMap()[betaTextRoom.id]).toEqual(betaTextRoom);
+    expect(store.entityMap()[betaChatRoom.id]).toEqual(betaChatRoom);
     expect(store.entityMap()[anotherRoom.id]).toEqual(anotherRoom);
   });
 
   it('orders rooms by order field ascending before name', () => {
-    const roomA: IRoom = { ...textRoom, id: 1, name: 'alpha', order: 2 };
-    const roomB: IRoom = { ...textRoom, id: 2, name: 'beta', order: 1 };
+    const roomA: IRoom = { ...chatRoom, id: 1, name: 'alpha', order: 2 };
+    const roomB: IRoom = { ...chatRoom, id: 2, name: 'beta', order: 1 };
     store.upsertOne(roomA);
     store.upsertOne(roomB);
 
-    expect(store.textRooms().map((r) => r.name)).toEqual(['beta', 'alpha']);
+    expect(store.chatRooms().map((r) => r.name)).toEqual(['beta', 'alpha']);
   });
 
   it('optimistically updates order and calls apiService.reorder', () => {
-    const roomA: IRoom = { ...textRoom, id: 1, name: 'alpha', order: 0 };
-    const roomB: IRoom = { ...textRoom, id: 2, name: 'beta', order: 1 };
+    const roomA: IRoom = { ...chatRoom, id: 1, name: 'alpha', order: 0 };
+    const roomB: IRoom = { ...chatRoom, id: 2, name: 'beta', order: 1 };
     store.upsertOne(roomA);
     store.upsertOne(roomB);
 
@@ -227,12 +227,12 @@ describe('RoomsStore', () => {
     store.reorder([2, 1]);
 
     expect(apiService.reorder).toHaveBeenCalledWith([2, 1]);
-    expect(store.textRooms().map((r) => r.id)).toEqual([2, 1]);
+    expect(store.chatRooms().map((r) => r.id)).toEqual([2, 1]);
   });
 
   it('reloads all rooms on reorder error and notifies', () => {
-    const roomA: IRoom = { ...textRoom, id: 1, name: 'alpha', order: 0 };
-    const roomB: IRoom = { ...textRoom, id: 2, name: 'beta', order: 1 };
+    const roomA: IRoom = { ...chatRoom, id: 1, name: 'alpha', order: 0 };
+    const roomB: IRoom = { ...chatRoom, id: 2, name: 'beta', order: 1 };
     store.upsertOne(roomA);
     store.upsertOne(roomB);
 

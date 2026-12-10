@@ -12,7 +12,6 @@ import {
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from './auth.const';
 import type { Request, Response } from 'express';
 import { GetUserFullDto } from '../users/users.dto';
-import { PermissionsFacade } from '../permissions/permissions.facade';
 
 interface AuthenticatedRequest extends Request {
   author?: GetUserFullDto;
@@ -23,7 +22,6 @@ export class AuthGuard implements CanActivate {
   constructor(
     private readonly authService: AuthService,
     private readonly reflector: Reflector,
-    private readonly permissionsFacade: PermissionsFacade,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -70,7 +68,7 @@ export class AuthGuard implements CanActivate {
     }
 
     if (requiredPermissions && requiredPermissions.length > 0) {
-      const allowed = await this.permissionsFacade.hasAllPermissions(
+      const allowed = await this.authService.hasAllPermissions(
         user,
         requiredPermissions,
       );

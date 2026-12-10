@@ -16,7 +16,7 @@ Use the workspace MCP servers when helpful: **angular-cli** (best practices, doc
 src/app/
   core/        # guards, interceptors, tokens, app-wide services, initializers,
                # stores (stores, voice, chat), api
-  features/    # route-level features (auth, rooms, text-room, voice-room, …)
+  features/    # route-level features (auth, rooms, chat-room, voice-room, …)
   shared/      # reusable components, pipes, directives, helpers
 ```
 

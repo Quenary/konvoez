@@ -38,7 +38,8 @@ export const icons = {
   'chevron-down': '@tui.chevron-down',
   'ellipsis-vertical': '@tui.ellipsis-vertical',
   /* Rooms menu */
-  'text-rooms': '@tui.message-circle-more',
+  'chat-rooms': '@tui.message-circle-text',
+  draft: '@tui.message-circle-more',
   'audio-lines': '@tui.audio-lines',
   'audio-lines-x': '@tui.audio-lines-x',
   /* Auth / forms */

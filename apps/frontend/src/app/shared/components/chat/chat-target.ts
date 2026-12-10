@@ -1,4 +1,4 @@
-import { ITextRoomMessage } from '@konvoez/shared';
+import { IChatMessage } from '@konvoez/shared';
 
 export type ChatTarget =
   { kind: 'room'; id: number } | { kind: 'direct'; id: number };
@@ -30,7 +30,7 @@ export function chatTargetToApiIds(target: ChatTarget | null): {
 }
 
 export function messageBelongsToChat(
-  message: Pick<ITextRoomMessage, 'roomId' | 'recipientId' | 'senderId'>,
+  message: Pick<IChatMessage, 'roomId' | 'recipientId' | 'senderId'>,
   target: ChatTarget | null,
   currentUserId?: number | null,
 ): boolean {

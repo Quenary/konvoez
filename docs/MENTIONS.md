@@ -30,11 +30,11 @@ flowchart LR
   Resolve --> Store["Store mentions with the message<br/>(user ids, role ids, everyone)"]
   Store --> Push[Web Push to mentioned users]
   Store --> Unread[Per-room unread mention counts]
-  Push --> Link["Notification opens<br/>/text-room/:roomId?message=:messageId"]
+  Push --> Link["Notification opens<br/>/chat/:roomId?message=:messageId"]
 ```
 
 - Push notifications go to every eligible member mentioned directly, through a mentionable role or through `@everyone`, respecting each recipient's granular notification settings (see [Notifications](NOTIFICATIONS.md)).
-- `GET /api/v1/text-rooms/unread-counts` returns unread mention counts per room in addition to message counts.
+- `GET /api/v1/chat/unread-counts` returns unread mention counts per room in addition to message counts.
 
 ## UI
 

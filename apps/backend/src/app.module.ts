@@ -11,7 +11,7 @@ import { UserManagementModule } from './features/user-management/user-management
 import { AuthModule } from './features/auth/auth.module';
 import { SharedModule } from './shared/shared.module';
 import { VoiceRoomsModule } from './features/voice-rooms/voice-rooms.module';
-import { TextRoomsModule } from './features/text-rooms/text-rooms.module';
+import { ChatModule } from './features/chat/chat.module';
 import { SettingsModule } from './features/settings/settings.module';
 import { PublicModule } from './features/public/public.module';
 import { InvitesModule } from './features/invites/invites.module';
@@ -19,7 +19,6 @@ import { NotificationsModule } from './features/notifications/notifications.modu
 import { FilesModule } from './features/files/files.module';
 import { AttachmentsModule } from './features/attachments/attachments.module';
 import { EntitySyncModule } from './features/entity-sync/entity-sync.module';
-import { PermissionsModule } from './features/permissions/permissions.module';
 import { RolesModule } from './features/roles/roles.module';
 import { TwoFactorModule } from './features/two-factor/two-factor.module';
 import { HttpExceptionFilter } from './shared/filters/http-exception.filter';
@@ -34,7 +33,6 @@ import { createMikroOrmConfig } from './mikro-orm.config';
     EventEmitterModule.forRoot(),
     CacheModule.register({ isGlobal: true }),
     VoiceRoomsModule,
-    PermissionsModule,
     RolesModule,
     TwoFactorModule,
     AuthModule,
@@ -43,7 +41,7 @@ import { createMikroOrmConfig } from './mikro-orm.config';
     ProfileModule,
     UserManagementModule,
     SharedModule,
-    TextRoomsModule,
+    ChatModule,
     SettingsModule,
     PublicModule,
     InvitesModule,

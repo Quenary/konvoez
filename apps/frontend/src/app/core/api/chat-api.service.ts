@@ -1,24 +1,28 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import {
-  ITextRoomCreateMessage,
-  ITextRoomEditMessage,
+  IMessageDraft,
+  IMessageDraftUpsert,
+  IChatCreateMessage,
+  messageDraftListSchema,
+  messageDraftSchema,
+  IChatEditMessage,
   IPinnedMessageListRequest,
   IPinnedMessageListResponse,
-  ITextRoomListRequest,
-  ITextRoomListResponse,
-  ITextRoomMessage,
-  ITextRoomReactionGroup,
-  ITextRoomUnreadCounts,
+  IChatListRequest,
+  IChatListResponse,
+  IChatMessage,
+  IChatReactionGroup,
+  IChatUnreadCounts,
   IUserSafe,
   TPinMessageResponse,
-  TTextRoomReadAll,
+  TChatReadAll,
   TUnpinAll,
 } from '@konvoez/shared';
 import { map, Observable } from 'rxjs';
 import { environment } from '@environments/environment';
 
-function normalizeMessageDates(item: ITextRoomMessage): ITextRoomMessage {
+function normalizeMessageDates(item: IChatMessage): IChatMessage {
   return {
     ...item,
     createdAt: new Date(item.createdAt),
@@ -33,21 +37,34 @@ function normalizeMessageDates(item: ITextRoomMessage): ITextRoomMessage {
 export class ChatApiService {
   private readonly httpClient = inject(HttpClient);
 
+  drafts(): Observable<IMessageDraft[]> {
+    return this.httpClient
+      .get<unknown>(`${environment.apiPath}/chat/drafts`, {
+        withCredentials: true,
+      })
+      .pipe(map((body) => messageDraftListSchema.parse(body)));
+  }
+
+  putDraft(body: IMessageDraftUpsert): Observable<IMessageDraft> {
+    return this.httpClient
+      .put<unknown>(`${environment.apiPath}/chat/drafts`, body, {
+        withCredentials: true,
+      })
+      .pipe(map((response) => messageDraftSchema.parse(response)));
+  }
+
   direct(): Observable<IUserSafe[]> {
     return this.httpClient.get<IUserSafe[]>(
-      `${environment.apiPath}/text-rooms/direct`,
+      `${environment.apiPath}/chat/direct`,
       {
         withCredentials: true,
       },
     );
   }
 
-  list(body: ITextRoomListRequest): Observable<ITextRoomListResponse> {
+  list(body: IChatListRequest): Observable<IChatListResponse> {
     return this.httpClient
-      .post<ITextRoomListResponse>(
-        `${environment.apiPath}/text-rooms/list`,
-        body,
-      )
+      .post<IChatListResponse>(`${environment.apiPath}/chat/list`, body)
       .pipe(
         map((res) => ({
           ...res,
@@ -61,7 +78,7 @@ export class ChatApiService {
   ): Observable<IPinnedMessageListResponse> {
     return this.httpClient
       .post<IPinnedMessageListResponse>(
-        `${environment.apiPath}/text-rooms/list-pinned`,
+        `${environment.apiPath}/chat/list-pinned`,
         body,
       )
       .pipe(
@@ -75,7 +92,7 @@ export class ChatApiService {
   pin(messageId: string): Observable<TPinMessageResponse> {
     return this.httpClient
       .put<TPinMessageResponse>(
-        `${environment.apiPath}/text-rooms/${messageId}/pin`,
+        `${environment.apiPath}/chat/${messageId}/pin`,
         {},
         { withCredentials: true },
       )
@@ -91,52 +108,46 @@ export class ChatApiService {
 
   unpin(messageId: string): Observable<void> {
     return this.httpClient.delete<void>(
-      `${environment.apiPath}/text-rooms/${messageId}/pin`,
+      `${environment.apiPath}/chat/${messageId}/pin`,
       { withCredentials: true },
     );
   }
 
   unpinAll(body: TUnpinAll): Observable<void> {
     return this.httpClient.post<void>(
-      `${environment.apiPath}/text-rooms/unpin-all`,
+      `${environment.apiPath}/chat/unpin-all`,
       body,
       { withCredentials: true },
     );
   }
 
-  create(body: ITextRoomCreateMessage): Observable<ITextRoomMessage> {
-    return this.httpClient.post<ITextRoomMessage>(
-      `${environment.apiPath}/text-rooms`,
+  create(body: IChatCreateMessage): Observable<IChatMessage> {
+    return this.httpClient.post<IChatMessage>(
+      `${environment.apiPath}/chat`,
       body,
     );
   }
 
-  update(
-    messageId: string,
-    body: ITextRoomEditMessage,
-  ): Observable<ITextRoomMessage> {
-    return this.httpClient.put<ITextRoomMessage>(
-      `${environment.apiPath}/text-rooms/${messageId}`,
+  update(messageId: string, body: IChatEditMessage): Observable<IChatMessage> {
+    return this.httpClient.put<IChatMessage>(
+      `${environment.apiPath}/chat/${messageId}`,
       body,
     );
   }
 
   delete(messageId: string): Observable<unknown> {
-    return this.httpClient.delete(
-      `${environment.apiPath}/text-rooms/${messageId}`,
-    );
+    return this.httpClient.delete(`${environment.apiPath}/chat/${messageId}`);
   }
 
   markRead(messageIds: string[]): Observable<void> {
-    return this.httpClient.post<void>(
-      `${environment.apiPath}/text-rooms/read`,
-      { messageIds },
-    );
+    return this.httpClient.post<void>(`${environment.apiPath}/chat/read`, {
+      messageIds,
+    });
   }
 
-  readAll(body: TTextRoomReadAll): Observable<ITextRoomUnreadCounts> {
-    return this.httpClient.post<ITextRoomUnreadCounts>(
-      `${environment.apiPath}/text-rooms/read-all`,
+  readAll(body: TChatReadAll): Observable<IChatUnreadCounts> {
+    return this.httpClient.post<IChatUnreadCounts>(
+      `${environment.apiPath}/chat/read-all`,
       body,
       {
         withCredentials: true,
@@ -146,13 +157,13 @@ export class ChatApiService {
 
   getReaders(messageId: string): Observable<IUserSafe[]> {
     return this.httpClient.get<IUserSafe[]>(
-      `${environment.apiPath}/text-rooms/${messageId}/readers`,
+      `${environment.apiPath}/chat/${messageId}/readers`,
     );
   }
 
-  getUnreadCounts(): Observable<ITextRoomUnreadCounts> {
-    return this.httpClient.get<ITextRoomUnreadCounts>(
-      `${environment.apiPath}/text-rooms/unread-counts`,
+  getUnreadCounts(): Observable<IChatUnreadCounts> {
+    return this.httpClient.get<IChatUnreadCounts>(
+      `${environment.apiPath}/chat/unread-counts`,
       {
         withCredentials: true,
       },
@@ -162,9 +173,9 @@ export class ChatApiService {
   toggleReaction(
     messageId: string,
     emoji: string,
-  ): Observable<ITextRoomReactionGroup[]> {
-    return this.httpClient.put<ITextRoomReactionGroup[]>(
-      `${environment.apiPath}/text-rooms/${messageId}/reactions`,
+  ): Observable<IChatReactionGroup[]> {
+    return this.httpClient.put<IChatReactionGroup[]>(
+      `${environment.apiPath}/chat/${messageId}/reactions`,
       { emoji },
       {
         withCredentials: true,

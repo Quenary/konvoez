@@ -1,6 +1,6 @@
 import { defineEntity, p } from '@mikro-orm/core';
 import { KonvoezBaseEntitySchema } from '@shared/types/base.entity';
-import { MessageEntitySchema } from '../text-rooms/text-rooms.entity';
+import { MessageEntitySchema } from '../chat/chat.entity';
 import { UserEntitySchema } from '../users/users.entity';
 
 export const MessageAttachmentEntitySchema = defineEntity({

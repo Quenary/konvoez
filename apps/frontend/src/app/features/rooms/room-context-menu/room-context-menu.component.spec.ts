@@ -32,7 +32,7 @@ describe('RoomContextMenuComponent', () => {
   const editRoom = vi.fn().mockResolvedValue(undefined);
   const deleteRoom = vi.fn();
   const moveRoom = vi.fn();
-  const textRooms = signal<IRoom[]>([
+  const chatRooms = signal<IRoom[]>([
     mockRoom,
     { ...mockRoom, id: 2, name: 'random', order: 1 },
   ]);
@@ -41,7 +41,7 @@ describe('RoomContextMenuComponent', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     canManageRooms.set(true);
-    textRooms.set([mockRoom, { ...mockRoom, id: 2, name: 'random', order: 1 }]);
+    chatRooms.set([mockRoom, { ...mockRoom, id: 2, name: 'random', order: 1 }]);
     voiceRooms.set([]);
 
     await TestBed.configureTestingModule({
@@ -61,7 +61,7 @@ describe('RoomContextMenuComponent', () => {
         {
           provide: RoomsStore,
           useValue: {
-            textRooms,
+            chatRooms,
             voiceRooms,
           },
         },
@@ -112,7 +112,7 @@ describe('RoomContextMenuComponent', () => {
   });
 
   it('triggers moveRoom up when not first', () => {
-    textRooms.set([{ ...mockRoom, id: 0, name: 'first', order: 0 }, mockRoom]);
+    chatRooms.set([{ ...mockRoom, id: 0, name: 'first', order: 0 }, mockRoom]);
     fixture.detectChanges();
 
     const closeSpy = vi.fn();
@@ -169,7 +169,7 @@ describe('RoomContextMenuComponent', () => {
     expect(closeSpy).not.toHaveBeenCalled();
 
     // Set mockRoom at the end of the list
-    textRooms.set([mockRoom]);
+    chatRooms.set([mockRoom]);
     fixture.detectChanges();
 
     component['onMoveDown']();

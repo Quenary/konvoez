@@ -10,6 +10,7 @@ import { DirectChatsComponent } from './direct-chats.component';
 import { DirectChatsStore } from './direct-chats.store';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
 import { UsersStore } from '@core/stores/users.store';
+import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
 import { IUserSafe } from '@konvoez/shared';
 
 @Component({
@@ -93,6 +94,10 @@ describe('DirectChatsComponent', () => {
         { provide: DirectChatsStore, useValue: mockDirectChatsStore },
         { provide: ActivatedRoute, useValue: activatedRoute },
         { provide: UsersStore, useValue: mockUsersStore },
+        {
+          provide: MessageDraftsStore,
+          useValue: { entityMap: signal({}) },
+        },
         {
           provide: TuiResponsiveDialogService,
           useValue: mockDialogService,

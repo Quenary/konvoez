@@ -14,7 +14,7 @@ import { FormControl } from '@angular/forms';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
-import { canPinTextRoomMessage } from '@konvoez/shared';
+import { canPinChatMessage } from '@konvoez/shared';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { TuiButton, TuiHint, TuiIcon, TuiTitle } from '@taiga-ui/core';
 import { TuiHeader } from '@taiga-ui/layout';
@@ -99,7 +99,7 @@ export class ChatComponent {
 
   protected readonly icons = icons;
   protected readonly backRoute = computed(() =>
-    this.roomId() !== null ? '/text-room' : '/direct',
+    this.roomId() !== null ? '/chat' : '/direct',
   );
   /** Direct chats color the nickname (except saved messages). */
   protected readonly identityColor = computed(() => {
@@ -118,7 +118,7 @@ export class ChatComponent {
     if (roomId === null && recipientId === null) {
       return false;
     }
-    return canPinTextRoomMessage({ roomId, recipientId }, user);
+    return canPinChatMessage({ roomId, recipientId }, user);
   });
 
   protected readonly searchControl = new FormControl<string>('', {

@@ -14,7 +14,7 @@ import {
   EAttachmentStatus,
   EMessageKind,
   IAttachment,
-  ITextRoomMessage,
+  IChatMessage,
   IUserFull,
 } from '@konvoez/shared';
 import { authReducer } from '@core/auth/auth.reducer';
@@ -93,7 +93,7 @@ describe('OutgoingMessagesStore', () => {
     };
   }
 
-  function serverMessage(clientId: string): ITextRoomMessage {
+  function serverMessage(clientId: string): IChatMessage {
     return {
       id: `server-${clientId}`,
       senderId: 1,
@@ -118,7 +118,7 @@ describe('OutgoingMessagesStore', () => {
   beforeEach(() => {
     uploads.clear();
     aborted.clear();
-    create = vi.fn(() => new Subject<ITextRoomMessage>().asObservable());
+    create = vi.fn(() => new Subject<IChatMessage>().asObservable());
     upload = vi.fn(
       (file: File) =>
         new Observable<HttpEvent<IAttachment>>((subscriber) => {
@@ -155,9 +155,9 @@ describe('OutgoingMessagesStore', () => {
   });
 
   it('creates a message without files and emits it once', () => {
-    const created$ = new Subject<ITextRoomMessage>();
+    const created$ = new Subject<IChatMessage>();
     create.mockReturnValue(created$.asObservable());
-    const received: ITextRoomMessage[] = [];
+    const received: IChatMessage[] = [];
     const onSuccess = vi.fn();
     store.messageCreated$.subscribe((message) => received.push(message));
 
@@ -402,7 +402,7 @@ describe('OutgoingMessagesStore', () => {
   });
 
   it('marks listed files expired after a 409 and ignores a late success', () => {
-    const created$ = new Subject<ITextRoomMessage>();
+    const created$ = new Subject<IChatMessage>();
     create.mockReturnValue(created$.asObservable());
     store.send({
       tempId: 'temp-6',
@@ -476,9 +476,9 @@ describe('OutgoingMessagesStore', () => {
   });
 
   it('treats a REST response as a no-op when the socket echo arrived first', () => {
-    const created$ = new Subject<ITextRoomMessage>();
+    const created$ = new Subject<IChatMessage>();
     create.mockReturnValue(created$.asObservable());
-    const received: ITextRoomMessage[] = [];
+    const received: IChatMessage[] = [];
     store.messageCreated$.subscribe((message) => received.push(message));
     store.send({
       tempId: 'temp-echo',
@@ -500,8 +500,8 @@ describe('OutgoingMessagesStore', () => {
   });
 
   it('completes two sends that are in flight together', () => {
-    const first$ = new Subject<ITextRoomMessage>();
-    const second$ = new Subject<ITextRoomMessage>();
+    const first$ = new Subject<IChatMessage>();
+    const second$ = new Subject<IChatMessage>();
     create.mockReturnValueOnce(first$).mockReturnValueOnce(second$);
     const received: string[] = [];
     store.messageCreated$.subscribe((message) => received.push(message.id));
@@ -557,7 +557,7 @@ describe('OutgoingMessagesStore', () => {
   });
 
   it('drops a creating message on cancelAll and ignores the late response', () => {
-    const created$ = new Subject<ITextRoomMessage>();
+    const created$ = new Subject<IChatMessage>();
     create.mockReturnValue(created$.asObservable());
     store.send({
       tempId: 'temp-logout',
@@ -609,7 +609,7 @@ describe('OutgoingMessagesStore', () => {
   });
 
   it('revokes object urls when the message resolves', () => {
-    const created$ = new Subject<ITextRoomMessage>();
+    const created$ = new Subject<IChatMessage>();
     create.mockReturnValue(created$.asObservable());
     store.send({
       tempId: 'temp-revoke',

@@ -14,7 +14,8 @@ import {
   MessageReactionEntitySchema,
   MessageSearchTokenEntitySchema,
   PinnedMessageEntitySchema,
-} from './features/text-rooms/text-rooms.entity';
+  MessageDraftEntitySchema,
+} from './features/chat/chat.entity';
 import { InviteEntitySchema } from './features/invites/invites.entity';
 import {
   PushSubscriptionEntitySchema,
@@ -30,6 +31,7 @@ import { getDefaultSqliteDbPath } from './shared/storage.utils';
 import { Migration20261116120000_Baseline } from './migrations/Migration20261116120000_Baseline';
 import { Migration20261125001229_AddUserLastSeenAndLastLogin } from './migrations/Migration20261125001229_AddUserLastSeenAndLastLogin';
 import { Migration20261128021457_AddPinnedMessages } from './migrations/Migration20261128021457_AddPinnedMessages';
+import { Migration20261210013000_AddMessageDrafts } from './migrations/Migration20261210013000_AddMessageDrafts';
 
 import { RoleEntitySchema } from './features/roles/roles.entity';
 
@@ -68,6 +70,7 @@ export async function createMikroOrmConfig() {
       MessageAttachmentEntitySchema,
       MessageReactionEntitySchema,
       PinnedMessageEntitySchema,
+      MessageDraftEntitySchema,
     ],
     extensions: [Migrator],
     migrations: {
@@ -81,6 +84,7 @@ export async function createMikroOrmConfig() {
         Migration20261116120000_Baseline,
         Migration20261125001229_AddUserLastSeenAndLastLogin,
         Migration20261128021457_AddPinnedMessages,
+        Migration20261210013000_AddMessageDrafts,
       ],
     },
   } satisfies Partial<Options>;

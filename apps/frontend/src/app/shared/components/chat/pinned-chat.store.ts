@@ -1,17 +1,17 @@
 import { computed, effect, inject, Signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { socketReconnected$ } from '@shared/functions/socket-reconnected.function';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import {
-  ETextRoomEvent,
+  EChatEvent,
   IPinnedMessageListRequest,
-  ITextRoomMessage,
+  IChatMessage,
   MESSAGE_PAGE_SIZE,
-  TTextRoomMessagePinned,
-  TTextRoomMessageUnpinned,
-  TTextRoomMessagesUnpinnedAll,
-  TTextRoomReactionUpdated,
+  TChatMessagePinned,
+  TChatMessageUnpinned,
+  TChatMessagesUnpinnedAll,
+  TChatReactionUpdated,
 } from '@konvoez/shared';
 import {
   patchState,
@@ -220,7 +220,7 @@ type ChatPinHost = {
     pinnedById: number | null,
   ): void;
   clearMessagePins(): void;
-  upsertServerMessage(message: ITextRoomMessage): void;
+  upsertServerMessage(message: IChatMessage): void;
   jumpToMessage(messageId: string): void;
 };
 
@@ -228,8 +228,8 @@ function applyMessagePinned(
   store: PinWritable,
   chat: ChatPinHost,
   currentUserId: number | undefined,
-  message: ITextRoomMessage,
-  serviceMessage: ITextRoomMessage | null,
+  message: IChatMessage,
+  serviceMessage: IChatMessage | null,
 ): void {
   if (!messageBelongsToChat(message, chat.target(), currentUserId)) {
     return;
@@ -349,7 +349,7 @@ function applyAllMessagesUnpinned(store: PinWritable, chat: ChatPinHost): void {
 function unpinEventMatchesChat(
   store: PinWritable,
   chat: ChatPinHost,
-  payload: TTextRoomMessageUnpinned,
+  payload: TChatMessageUnpinned,
   currentUserId: number | undefined,
 ): boolean {
   const target = chat.target();
@@ -399,7 +399,7 @@ export const PinnedChatStore = signalStore(
       store,
       chatStore = inject(ChatStore),
       chatApiService = inject(ChatApiService),
-      socket = inject(TextRoomSocketToken),
+      socket = inject(ChatSocketToken),
       ngrxStore = inject(Store),
       errorNotificationService = inject(ErrorNotificationService),
     ) => {
@@ -1057,7 +1057,7 @@ export const PinnedChatStore = signalStore(
           const emitter = socket as never;
           const userId = (): number | undefined => currentUser()?.id;
 
-          fromEvent<{ id: string }>(emitter, ETextRoomEvent.MESSAGE_DELETED)
+          fromEvent<{ id: string }>(emitter, EChatEvent.MESSAGE_DELETED)
             .pipe(takeUntilDestroyed())
             .subscribe(({ id }) => {
               if (applyMessageUnpinned(store, chatStore, id)) {
@@ -1065,10 +1065,7 @@ export const PinnedChatStore = signalStore(
               }
             });
 
-          fromEvent<TTextRoomMessagePinned>(
-            emitter,
-            ETextRoomEvent.MESSAGE_PINNED,
-          )
+          fromEvent<TChatMessagePinned>(emitter, EChatEvent.MESSAGE_PINNED)
             .pipe(takeUntilDestroyed())
             .subscribe(({ message, serviceMessage }) => {
               applyMessagePinned(
@@ -1080,10 +1077,7 @@ export const PinnedChatStore = signalStore(
               );
             });
 
-          fromEvent<TTextRoomMessageUnpinned>(
-            emitter,
-            ETextRoomEvent.MESSAGE_UNPINNED,
-          )
+          fromEvent<TChatMessageUnpinned>(emitter, EChatEvent.MESSAGE_UNPINNED)
             .pipe(takeUntilDestroyed())
             .subscribe((payload) => {
               if (!unpinEventMatchesChat(store, chatStore, payload, userId())) {
@@ -1096,9 +1090,9 @@ export const PinnedChatStore = signalStore(
               }
             });
 
-          fromEvent<TTextRoomMessagesUnpinnedAll>(
+          fromEvent<TChatMessagesUnpinnedAll>(
             emitter,
-            ETextRoomEvent.MESSAGES_UNPINNED_ALL,
+            EChatEvent.MESSAGES_UNPINNED_ALL,
           )
             .pipe(takeUntilDestroyed())
             .subscribe((payload) => {
@@ -1118,7 +1112,7 @@ export const PinnedChatStore = signalStore(
               applyAllMessagesUnpinned(store, chatStore);
             });
 
-          fromEvent<ITextRoomMessage>(emitter, ETextRoomEvent.MESSAGE_EDITED)
+          fromEvent<IChatMessage>(emitter, EChatEvent.MESSAGE_EDITED)
             .pipe(takeUntilDestroyed())
             .subscribe((message) => {
               if (
@@ -1135,9 +1129,9 @@ export const PinnedChatStore = signalStore(
               }
             });
 
-          fromEvent<TTextRoomReactionUpdated>(
+          fromEvent<TChatReactionUpdated>(
             emitter,
-            ETextRoomEvent.MESSAGE_REACTION_UPDATED,
+            EChatEvent.MESSAGE_REACTION_UPDATED,
           )
             .pipe(takeUntilDestroyed())
             .subscribe(({ messageId, reactions }) => {

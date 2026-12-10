@@ -24,6 +24,5 @@ import { SettingsModule } from '../settings/settings.module';
     VapidKeyStorageService,
     NotificationsGateway,
   ],
-  exports: [NotificationsService, VapidKeyStorageService],
 })
 export class NotificationsModule {}

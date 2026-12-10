@@ -2,7 +2,7 @@ import { defineEntity, p, Cascade } from '@mikro-orm/core';
 import { FALLBACK_LANGUAGE, IUserSafe } from '@konvoez/shared';
 import { KonvoezBaseEntitySchema } from '../../shared/types/base.entity';
 import { RoomEntitySchema } from '../rooms/rooms.entity';
-import { MessageEntitySchema } from '../text-rooms/text-rooms.entity';
+import { MessageEntitySchema } from '../chat/chat.entity';
 import { RoleEntitySchema } from '../roles/roles.entity';
 
 export const UserEntitySchema = defineEntity({

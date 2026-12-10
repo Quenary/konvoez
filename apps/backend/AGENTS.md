@@ -9,13 +9,13 @@ Rules for `apps/backend` — the NestJS API for Konvoez. General rules (scope, T
 - **Socket.IO** gateways and **mediasoup** (WebRTC SFU).
 - **JWT** in HTTP-only cookies, **Argon2** passwords and secret hashing (`HashService`), **AES-256-GCM** message encryption at rest (`SecretBoxService`).
 
-HTTP prefix `/api/v1`, Swagger `/docs`. WebSocket paths: `/ws/v1/text`, `/ws/v1/voice`, `/ws/v1/sync`, `/ws/v1/notifications`.
+HTTP prefix `/api/v1`, Swagger `/docs`. WebSocket paths: `/ws/v1/chat`, `/ws/v1/voice`, `/ws/v1/sync`, `/ws/v1/notifications`. `/api/v1/text-rooms` and `/ws/v1/text` stay as aliases until the next release, for PWAs that have not updated.
 
 ## Layout
 
 ```
 src/
-  features/     # domain modules (auth, users, rooms, text-rooms, voice-rooms, …)
+  features/     # domain modules (auth, users, rooms, chat, voice-rooms, …)
   shared/       # cross-cutting services, utils, tokens, base entity
   migrations/   # MikroORM migrations (explicit list in mikro-orm.config.ts)
 ```
@@ -30,7 +30,7 @@ The backend is a **modular monolith** in a single process. Organize by feature m
 - **Single entity owner**: exactly one module owns an entity and registers it with `MikroOrmModule.forFeature([Entity])`. Other modules never register it and never query it through the ORM (`em.find(ForeignEntity)`); they call the owner's public methods (`UsersService.findByIds`, `PermissionsFacade.findRolesByIds`).
 - **Facades**: a subsystem that spans several entities exposes one facade (`PermissionsFacade`, `RoomsFacade`) and consumers depend only on it.
 - **Domain events**: cross-module side effects and realtime fan-out go through `EventEmitter2`. Services emit with the typed helpers in the feature's `*.events.ts` (built on `createDomainEventEmitter` from `shared/events/`); gateways and listeners subscribe with `@OnEvent`. Event enums and wire payloads live in `@konvoez/shared`.
-- **No transport in domain services**: never inject a gateway (`TextRoomsGateway`, `EntitySyncGateway`, …) or `NotificationsService` into another feature just to notify. Emit an event instead.
+- **No transport in domain services**: never inject a gateway (`ChatGateway`, `EntitySyncGateway`, …) or `NotificationsService` into another feature just to notify. Emit an event instead.
 - **Shared infrastructure** (`AppService`, password/secret hashing (`HashService`), encryption (`SecretBoxService`), search-token HMACs (`SearchTokenService`), file storage) lives in `shared/` and is provided by `SharedModule`. Alternative implementations use injection tokens (`FileServiceInjectionToken`).
 
 ## NestJS conventions
@@ -64,11 +64,11 @@ The backend is a **modular monolith** in a single process. Organize by feature m
 
 ## Realtime and voice
 
-- Text: `TextRoomsGateway` + `TextRoomsService`. Voice: `VoiceRoomsGateway` + mediasoup state services. Entity sync: `EntitySyncGateway`. Notification sockets: `NotificationsGateway`.
+- Text: `ChatGateway` on `/ws/v1/chat` plus the `ChatService` facade. `ChatLegacyGateway` still accepts `/ws/v1/text`. `ChatRealtimeService` fans events out to both sockets. The facade delegates to `ChatMessagesService`, `ChatReadsService`, `ChatReactionsService`, `ChatPinnedService`, and `ChatDraftsService`. `ChatScopeService` owns chat targeting, and `ChatMessageProjectionService` assembles message DTOs. Voice: `VoiceRoomsGateway` + mediasoup state services. Entity sync: `EntitySyncGateway`. Notification sockets: `NotificationsGateway`.
 - Gateways handle connection lifecycle and fan-out; heavy persistence and encryption stay in services.
 - Keep signaling contracts and event enums in `@konvoez/shared`, so client and server payloads do not diverge.
 - Mediasoup state is process-local runtime state. Do not serialize it or share it across instances.
-- Marking messages read is idempotent: `POST /text-rooms/read` inserts only missing records and emits `MESSAGES_READ` for newly read messages. `POST /text-rooms/read-all` accepts exactly one of `roomId` or `recipientId` and marks messages up to the newest one at request start. Both publish `UNREAD_COUNTS_CHANGED`. Keep these effects in `TextRoomsService` events and `TextRoomsGateway` fan-out. Client-side behavior: [Chat reading](../../docs/CHAT_READING.md).
+- Marking messages read is idempotent: `POST /chat/read` inserts only missing records and emits `MESSAGES_READ` for newly read messages. `POST /chat/read-all` accepts exactly one of `roomId` or `recipientId` and marks messages up to the newest one at request start. Both publish `UNREAD_COUNTS_CHANGED`. `ChatReadsService` emits those events and `ChatGateway` fans them out. Client-side behavior: [Chat reading](../../docs/CHAT_READING.md).
 
 ## Testing
 

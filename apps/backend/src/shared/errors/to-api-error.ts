@@ -54,6 +54,7 @@ export function toApiErrorResponse(exception: unknown): ResolvedApiError {
       ...(exception.attachmentIds
         ? { attachmentIds: exception.attachmentIds }
         : {}),
+      ...(exception.draft !== undefined ? { draft: exception.draft } : {}),
     };
     return {
       status: exception.getStatus(),

@@ -39,7 +39,7 @@ export const RoomsStore = signalStore(
   withEntities<IRoom>(),
   withComputed(({ entities, entityMap }) => ({
     roomsDict: entityMap,
-    textRooms: computed(() =>
+    chatRooms: computed(() =>
       entities()
         .filter((room) => room.type === ERoomType.TEXT)
         .sort(sortByOrder),

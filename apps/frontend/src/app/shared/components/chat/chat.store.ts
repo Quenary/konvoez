@@ -2,20 +2,20 @@ import { socketReconnected$ } from '@shared/functions/socket-reconnected.functio
 import { computed, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { closeLocalNotifications } from '@core/services/push-notification.service';
-import { TextRoomSocketToken } from '@core/tokens/text-room-socket.token';
+import { ChatSocketToken } from '@core/tokens/chat-socket.token';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import {
   EMessageKind,
-  ETextRoomEvent,
-  ITextRoomCreateMessage,
-  ITextRoomEditMessage,
-  ITextRoomListRequest,
-  ITextRoomMessage,
-  ITextRoomReactionGroup,
+  EChatEvent,
+  IChatCreateMessage,
+  IChatEditMessage,
+  IChatListRequest,
+  IChatMessage,
+  IChatReactionGroup,
   MESSAGE_PAGE_SIZE,
-  TTextRoomError,
-  TTextRoomMessagesRead,
-  TTextRoomReactionUpdated,
+  TChatError,
+  TChatMessagesRead,
+  TChatReactionUpdated,
 } from '@konvoez/shared';
 import {
   patchState,
@@ -74,7 +74,7 @@ export enum EMessageStatus {
   ERROR = 'ERROR',
 }
 
-export interface IMessageEntity extends ITextRoomMessage {
+export interface IMessageEntity extends IChatMessage {
   status: EMessageStatus;
   /** Optimistic create not yet confirmed by the server */
   isPendingCreate?: boolean;
@@ -111,7 +111,7 @@ type ChatState = {
 };
 
 export function toMessageEntity(
-  message: ITextRoomMessage,
+  message: IChatMessage,
   status: EMessageStatus = EMessageStatus.SUCCESS,
 ): IMessageEntity {
   return {
@@ -264,7 +264,7 @@ export const ChatStore = signalStore(
     (
       store,
       chatApiService = inject(ChatApiService),
-      socket = inject(TextRoomSocketToken),
+      socket = inject(ChatSocketToken),
       translateService = inject(TranslateService),
       tuiNotificationsService = inject(TuiNotificationService),
       messageReadQueueService = inject(MessageReadQueueService),
@@ -284,7 +284,7 @@ export const ChatStore = signalStore(
         errorNotificationService.showRequestError(error);
       };
 
-      const requestList = rxMethod<ITextRoomListRequest>(
+      const requestList = rxMethod<IChatListRequest>(
         pipe(
           switchMap((data) =>
             chatApiService.list(data).pipe(
@@ -693,7 +693,7 @@ export const ChatStore = signalStore(
             edgeRetryToken: 0,
             reloadingWindow: false,
           });
-          socket.emit(ETextRoomEvent.JOIN, { roomId, recipientId });
+          socket.emit(EChatEvent.JOIN, { roomId, recipientId });
           loadInitialMethod({ target, initialMessageId });
         },
 
@@ -705,7 +705,7 @@ export const ChatStore = signalStore(
           messageReadQueueService.reset();
           unreadCountsStore.clearActiveChat();
           unreadCountsStore.load();
-          socket.emit(ETextRoomEvent.LEAVE, {});
+          socket.emit(EChatEvent.LEAVE, {});
           patchState(store, removeAllEntities(), {
             target: null,
             editableMessageId: null,
@@ -754,7 +754,7 @@ export const ChatStore = signalStore(
           if (!target) {
             return;
           }
-          socket.emit(ETextRoomEvent.JOIN, chatTargetToApiIds(target));
+          socket.emit(EChatEvent.JOIN, chatTargetToApiIds(target));
           if (
             !store.searchQuery()?.trim() &&
             store.newestId() &&
@@ -872,7 +872,7 @@ export const ChatStore = signalStore(
           );
         },
 
-        upsertServerMessage(message: ITextRoomMessage): void {
+        upsertServerMessage(message: IChatMessage): void {
           if (store.searchQuery()?.trim()) {
             return;
           }
@@ -889,7 +889,7 @@ export const ChatStore = signalStore(
           files = [],
         }: {
           tempId: string;
-          data: ITextRoomCreateMessage;
+          data: IChatCreateMessage;
           files?: readonly ILocalFile[];
         }): void {
           if (store.hasMoreAfter()) {
@@ -933,7 +933,7 @@ export const ChatStore = signalStore(
 
         updateMessage: rxMethod<{
           messageId: string;
-          data: ITextRoomEditMessage;
+          data: IChatEditMessage;
         }>(
           pipe(
             tap(({ messageId }) => {
@@ -1014,7 +1014,7 @@ export const ChatStore = signalStore(
                 g.userIds.includes(currentUserId),
               );
 
-              let nextReactions: ITextRoomReactionGroup[];
+              let nextReactions: IChatReactionGroup[];
               if (userExistingGroup?.emoji === emoji) {
                 // Remove reaction (toggle off)
                 nextReactions = previousReactions
@@ -1113,14 +1113,14 @@ export const ChatStore = signalStore(
   ),
   withHooks({
     onInit(store) {
-      const socket = inject(TextRoomSocketToken);
+      const socket = inject(ChatSocketToken);
       const emitter = socket as never;
       const outgoingStore = inject(OutgoingMessagesStore);
       const ngrxStore = inject(Store);
       const currentUser = ngrxStore.selectSignal(selectCurrentUser);
       const errorNotificationService = inject(ErrorNotificationService);
 
-      fromEvent<TTextRoomError>(emitter, ETextRoomEvent.ERROR)
+      fromEvent<TChatError>(emitter, EChatEvent.ERROR)
         .pipe(takeUntilDestroyed())
         .subscribe((err) => {
           errorNotificationService.showRequestError(err);
@@ -1132,7 +1132,7 @@ export const ChatStore = signalStore(
           store.catchUpAfterReconnect();
         });
 
-      const belongsToActiveChat = (message: ITextRoomMessage): boolean =>
+      const belongsToActiveChat = (message: IChatMessage): boolean =>
         messageBelongsToChat(message, store.target(), currentUser()?.id);
 
       outgoingStore.messageCreated$
@@ -1147,7 +1147,7 @@ export const ChatStore = signalStore(
           patchState(store, setEntity(toMessageEntity(message)));
         });
 
-      fromEvent<ITextRoomMessage>(emitter, ETextRoomEvent.MESSAGE_CREATED)
+      fromEvent<IChatMessage>(emitter, EChatEvent.MESSAGE_CREATED)
         .pipe(takeUntilDestroyed())
         .subscribe((message) => {
           if (message.clientId) {
@@ -1166,7 +1166,7 @@ export const ChatStore = signalStore(
           patchState(store, setEntity(toMessageEntity(message)));
         });
 
-      fromEvent<ITextRoomMessage>(emitter, ETextRoomEvent.MESSAGE_EDITED)
+      fromEvent<IChatMessage>(emitter, EChatEvent.MESSAGE_EDITED)
         .pipe(takeUntilDestroyed())
         .subscribe((message) => {
           if (!belongsToActiveChat(message)) {
@@ -1185,9 +1185,9 @@ export const ChatStore = signalStore(
           }
         });
 
-      fromEvent<TTextRoomReactionUpdated>(
+      fromEvent<TChatReactionUpdated>(
         emitter,
-        ETextRoomEvent.MESSAGE_REACTION_UPDATED,
+        EChatEvent.MESSAGE_REACTION_UPDATED,
       )
         .pipe(takeUntilDestroyed())
         .subscribe(({ messageId, reactions }) => {
@@ -1202,7 +1202,7 @@ export const ChatStore = signalStore(
           }
         });
 
-      fromEvent<{ id: string }>(emitter, ETextRoomEvent.MESSAGE_DELETED)
+      fromEvent<{ id: string }>(emitter, EChatEvent.MESSAGE_DELETED)
         .pipe(takeUntilDestroyed())
         .subscribe(({ id }) => {
           void closeLocalNotifications({ messageId: id });
@@ -1229,7 +1229,7 @@ export const ChatStore = signalStore(
           );
         });
 
-      fromEvent<TTextRoomMessagesRead>(emitter, ETextRoomEvent.MESSAGES_READ)
+      fromEvent<TChatMessagesRead>(emitter, EChatEvent.MESSAGES_READ)
         .pipe(takeUntilDestroyed())
         .subscribe((payload) => {
           const currentTarget = store.target();

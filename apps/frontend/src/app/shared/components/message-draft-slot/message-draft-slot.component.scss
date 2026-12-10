@@ -1,0 +1,25 @@
+:host {
+  display: contents;
+}
+
+.draft {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: var(--t-pad);
+
+  &-content {
+    flex: 0 1 auto;
+    min-width: 10ch;
+    white-space: nowrap;
+    max-inline-size: 33dvw;
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-ui-xs);
+  }
+
+  &-icon {
+    flex-shrink: 0;
+    font-size: 1rem;
+    color: var(--tui-status-warning);
+  }
+}

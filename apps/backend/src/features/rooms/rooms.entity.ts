@@ -1,7 +1,7 @@
 import { defineEntity, p, Cascade } from '@mikro-orm/core';
 import { ERoomType } from '@konvoez/shared';
 import { UserEntitySchema } from '../users/users.entity';
-import { MessageEntitySchema } from '../text-rooms/text-rooms.entity';
+import { MessageEntitySchema } from '../chat/chat.entity';
 import { RoleEntitySchema } from '../roles/roles.entity';
 import { KonvoezBaseEntitySchema } from '@shared/types/base.entity';
 

@@ -17,7 +17,7 @@ describe('authGuard', () => {
   let store: MockStore;
   let router: Router;
 
-  const executeGuard = (url = '/text-room/5') => {
+  const executeGuard = (url = '/chat/5') => {
     return TestBed.runInInjectionContext(() =>
       authGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
     ) as Observable<boolean | UrlTree>;
@@ -102,10 +102,10 @@ describe('authGuard', () => {
     });
     store.refreshState();
 
-    const result = await firstValueFrom(executeGuard('/text-room/5'));
+    const result = await firstValueFrom(executeGuard('/chat/5'));
     expect(result).toEqual(
       router.createUrlTree(['/reconnecting'], {
-        queryParams: { returnUrl: '/text-room/5' },
+        queryParams: { returnUrl: '/chat/5' },
       }),
     );
   });

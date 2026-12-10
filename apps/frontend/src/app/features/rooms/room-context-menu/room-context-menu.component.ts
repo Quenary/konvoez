@@ -35,7 +35,7 @@ export class RoomContextMenuComponent {
     const room = this.room();
     const list =
       room.type === ERoomType.TEXT
-        ? this.roomsStore.textRooms()
+        ? this.roomsStore.chatRooms()
         : this.roomsStore.voiceRooms();
     const idx = list.findIndex((r) => r.id === room.id);
     return idx > 0;
@@ -45,7 +45,7 @@ export class RoomContextMenuComponent {
     const room = this.room();
     const list =
       room.type === ERoomType.TEXT
-        ? this.roomsStore.textRooms()
+        ? this.roomsStore.chatRooms()
         : this.roomsStore.voiceRooms();
     const idx = list.findIndex((r) => r.id === room.id);
     return idx >= 0 && idx < list.length - 1;

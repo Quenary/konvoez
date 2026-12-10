@@ -34,14 +34,12 @@ import {
 } from './auth.decorator';
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from './auth.const';
 import { GetUserFullDto } from '../users/users.dto';
-import { PermissionsFacade } from '../permissions/permissions.facade';
 import type { Response } from 'express';
 
 describe('AuthGuard', () => {
   let guard: AuthGuard;
   let authService: jest.Mocked<AuthService>;
   let reflector: jest.Mocked<Reflector>;
-  let permissionsFacade: jest.Mocked<PermissionsFacade>;
 
   const mockUser: GetUserFullDto = {
     id: 1,
@@ -86,6 +84,7 @@ describe('AuthGuard', () => {
             verifyAccessSession: jest.fn(),
             resolveRefreshToken: jest.fn(),
             setAuthCookies: jest.fn(),
+            hasAllPermissions: jest.fn().mockResolvedValue(true),
           },
         },
         {
@@ -95,21 +94,12 @@ describe('AuthGuard', () => {
             getAllAndOverride: jest.fn(),
           },
         },
-        {
-          provide: PermissionsFacade,
-          useValue: {
-            getUserPermissions: jest.fn().mockResolvedValue([]),
-            hasPermission: jest.fn().mockResolvedValue(true),
-            hasAllPermissions: jest.fn().mockResolvedValue(true),
-          },
-        },
       ],
     }).compile();
 
     guard = module.get<AuthGuard>(AuthGuard);
     authService = module.get(AuthService);
     reflector = module.get(Reflector);
-    permissionsFacade = module.get(PermissionsFacade);
   });
 
   describe('canActivate', () => {
@@ -164,7 +154,7 @@ describe('AuthGuard', () => {
         if (key === RequirePermissions) return [EPermission.MANAGE_SETTINGS];
         return undefined;
       });
-      permissionsFacade.hasAllPermissions.mockResolvedValueOnce(false);
+      authService.hasAllPermissions.mockResolvedValueOnce(false);
       authService.getMe.mockResolvedValueOnce(mockUser);
 
       await expect(guard.canActivate(context)).rejects.toMatchObject({
@@ -308,7 +298,7 @@ describe('AuthGuard', () => {
       expect(result).toBe(true);
       expect(authService.verifyAccessSession).toHaveBeenCalledWith(request);
       expect(authService.getMe).not.toHaveBeenCalled();
-      expect(permissionsFacade.hasAllPermissions).not.toHaveBeenCalled();
+      expect(authService.hasAllPermissions).not.toHaveBeenCalled();
       expect(request['author']).toBeUndefined();
     });
 
@@ -363,10 +353,9 @@ describe('AuthGuard', () => {
       expect(result).toBe(true);
       expect(authService.verifyAccessSession).not.toHaveBeenCalled();
       expect(authService.getMe).toHaveBeenCalledWith(request);
-      expect(permissionsFacade.hasAllPermissions).toHaveBeenCalledWith(
-        mockUser,
-        [EPermission.MANAGE_ROOMS],
-      );
+      expect(authService.hasAllPermissions).toHaveBeenCalledWith(mockUser, [
+        EPermission.MANAGE_ROOMS,
+      ]);
     });
   });
 });

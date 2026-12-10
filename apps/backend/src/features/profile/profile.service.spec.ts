@@ -16,12 +16,14 @@ jest.mock('@mikro-orm/core', () => {
     p: createProxy(),
     Cascade: {},
     EntityManager: class EntityManager {},
+    wrap: (entity: object) => ({
+      assign: (data: object) => Object.assign(entity, data),
+    }),
   };
 });
 
 import { ApiErrorCode } from '@konvoez/shared';
 import { AppException } from '@shared/errors/app.exception';
-import type { EntityManager, EntityRepository } from '@mikro-orm/core';
 import type { GetUserSafeDto, GetUserFullDto } from '../users/users.dto';
 import { UserEntity } from '../users/users.entity';
 import { UsersService } from '../users/users.service';
@@ -35,8 +37,6 @@ import { UsersDomainEvents } from '../users/users.events';
 
 describe('ProfileService', () => {
   let service: ProfileService;
-  let mockRepo: jest.Mocked<EntityRepository<UserEntity>>;
-  let mockEm: jest.Mocked<EntityManager>;
   let usersService: jest.Mocked<
     Pick<
       UsersService,
@@ -47,6 +47,9 @@ describe('ProfileService', () => {
       | 'anonymizeLoaded'
       | 'removeLoaded'
       | 'setPassword'
+      | 'isUsernameTaken'
+      | 'isEmailTaken'
+      | 'save'
     >
   >;
   let roomsFacade: jest.Mocked<Pick<RoomsFacade, 'deleteRoomsByAuthor'>>;
@@ -101,16 +104,16 @@ describe('ProfileService', () => {
   };
 
   beforeEach(() => {
-    mockEm = {
-      flush: jest.fn().mockResolvedValue(undefined),
-      persist: jest.fn(),
-    } as unknown as jest.Mocked<EntityManager>;
-
-    mockRepo = {
-      getEntityManager: jest.fn().mockReturnValue(mockEm),
-      findOne: jest.fn(),
-      assign: jest.fn().mockReturnValue(mockUser),
-    } as unknown as jest.Mocked<EntityRepository<UserEntity>>;
+    Object.assign(mockUser, {
+      username: 'test_user',
+      fullname: 'Test User',
+      email: 'test@example.com',
+      sessionVersion: 0,
+      avatar: null,
+      pendingEmail: null,
+      emailVerified: true,
+    });
+    delete (mockUser as { language?: string }).language;
 
     usersService = {
       findOne: jest.fn().mockResolvedValue(mockUser),
@@ -123,6 +126,9 @@ describe('ProfileService', () => {
         user.sessionVersion = (user.sessionVersion ?? 0) + 1;
         return Promise.resolve(user);
       }),
+      isUsernameTaken: jest.fn().mockResolvedValue(false),
+      isEmailTaken: jest.fn().mockResolvedValue(false),
+      save: jest.fn().mockResolvedValue(undefined),
     };
 
     eventEmitter = { emit: jest.fn() };
@@ -143,7 +149,6 @@ describe('ProfileService', () => {
     };
 
     service = new ProfileService(
-      mockRepo,
       usersService as unknown as UsersService,
       roomsFacade as unknown as RoomsFacade,
       eventEmitter as never,
@@ -155,7 +160,7 @@ describe('ProfileService', () => {
 
   describe('updateSelf', () => {
     it('should throw ConflictException if username is taken', async () => {
-      mockRepo.findOne.mockResolvedValueOnce(mockUser);
+      usersService.isUsernameTaken.mockResolvedValueOnce(true);
 
       await expect(
         service.updateSelf(author, {
@@ -167,7 +172,7 @@ describe('ProfileService', () => {
     });
 
     it('should throw ConflictException if email is taken', async () => {
-      mockRepo.findOne.mockResolvedValueOnce(mockUser);
+      usersService.isEmailTaken.mockResolvedValueOnce(true);
 
       await expect(
         service.updateSelf(author, {
@@ -179,8 +184,6 @@ describe('ProfileService', () => {
     });
 
     it('should update profile fields and return dto', async () => {
-      mockRepo.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
-
       const dto = {
         username: 'updated',
         email: 'updated@example.com',
@@ -190,16 +193,18 @@ describe('ProfileService', () => {
       const result = await service.updateSelf(author, dto);
 
       expect(usersService.findOne).toHaveBeenCalledWith(author.id);
-      expect(mockRepo.assign).toHaveBeenCalledWith(
-        mockUser,
-        expect.objectContaining({
-          username: 'updated',
-          fullname: 'Updated Name',
-        }),
+      expect(usersService.isUsernameTaken).toHaveBeenCalledWith(
+        'updated',
+        author.id,
       );
+      expect(usersService.isEmailTaken).toHaveBeenCalledWith(
+        'updated@example.com',
+        author.id,
+      );
+      expect(mockUser.username).toBe('updated');
+      expect(mockUser.fullname).toBe('Updated Name');
       expect(mockUser.email).toBe('updated@example.com');
-      expect(mockEm.persist).toHaveBeenCalledWith(mockUser);
-      expect(mockEm.flush).toHaveBeenCalled();
+      expect(usersService.save).toHaveBeenCalledWith(mockUser);
       expect(usersService.toSafeDtoWithPermissions).toHaveBeenCalledWith(
         mockUser,
       );
@@ -215,7 +220,7 @@ describe('ProfileService', () => {
     });
 
     it('should assign avatar as null when removing avatar', async () => {
-      mockRepo.findOne.mockResolvedValue(null);
+      mockUser.avatar = 'old-key';
 
       const dto = {
         avatar: null,
@@ -223,34 +228,22 @@ describe('ProfileService', () => {
 
       await service.updateSelf(author, dto);
 
-      expect(mockRepo.assign).toHaveBeenCalledWith(
-        mockUser,
-        expect.objectContaining({
-          avatar: null,
-        }),
-      );
+      expect(mockUser.avatar).toBeNull();
+      expect(usersService.save).toHaveBeenCalledWith(mockUser);
     });
 
     it('should update language setting and assign it to user', async () => {
-      mockRepo.findOne.mockResolvedValue(null);
-
       const dto = {
         language: 'ru',
       } as UpdateProfileDto;
 
       await service.updateSelf(author, dto);
 
-      expect(mockRepo.assign).toHaveBeenCalledWith(
-        mockUser,
-        expect.objectContaining({
-          language: 'ru',
-        }),
-      );
+      expect(mockUser).toEqual(expect.objectContaining({ language: 'ru' }));
     });
 
     it('should hold old email and send verification code when SMTP is configured', async () => {
       mailService.isConfigured = true;
-      mockRepo.findOne.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
 
       mockUser.email = 'test@example.com';
       mockUser.pendingEmail = null;
@@ -273,7 +266,6 @@ describe('ProfileService', () => {
       mailService.isConfigured = true;
       mockUser.email = 'test@example.com';
       mockUser.pendingEmail = null;
-      mockRepo.findOne.mockResolvedValueOnce(null);
       authService.sendVerificationCodeToEmail.mockRejectedValueOnce(
         AppException.serviceUnavailable(
           ApiErrorCode.EMAIL_SEND_FAILED,
@@ -290,12 +282,10 @@ describe('ProfileService', () => {
       });
 
       expect(mockUser.pendingEmail).toBeNull();
-      expect(mockEm.flush).not.toHaveBeenCalled();
+      expect(usersService.save).not.toHaveBeenCalled();
     });
 
     it('should delegate password update to usersService.setPassword and return sessionVersion', async () => {
-      mockRepo.findOne.mockResolvedValue(null);
-
       const result = await service.updateSelf(author, {
         password: 'StrongPassword123!',
       } as UpdateProfileDto);
@@ -308,7 +298,6 @@ describe('ProfileService', () => {
     });
 
     it('should propagate NotFoundException from usersService.findOne', async () => {
-      mockRepo.findOne.mockResolvedValue(null);
       usersService.findOne.mockRejectedValueOnce(
         AppException.notFound(ApiErrorCode.USER_NOT_FOUND, 'User not found'),
       );
@@ -404,6 +393,7 @@ describe('ProfileService', () => {
       expect(user.email).toBe('new@example.com');
       expect(user.pendingEmail).toBeNull();
       expect(user.emailVerified).toBe(true);
+      expect(usersService.save).toHaveBeenCalledWith(user);
       expect(verifiedMailerService.sendNotification).toHaveBeenCalledWith(
         { email: 'old@example.com', emailVerified: true },
         expect.objectContaining({ subject: 'Email address changed' }),

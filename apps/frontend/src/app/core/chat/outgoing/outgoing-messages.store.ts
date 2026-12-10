@@ -1,11 +1,7 @@
 import { DestroyRef, computed, effect, inject } from '@angular/core';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
-import {
-  ApiErrorCode,
-  EAttachmentKind,
-  ITextRoomMessage,
-} from '@konvoez/shared';
+import { ApiErrorCode, EAttachmentKind, IChatMessage } from '@konvoez/shared';
 import {
   patchState,
   signalStore,
@@ -43,7 +39,7 @@ const uploadConcurrency = 3;
 const outgoingId = (message: IOutgoingMessage) => message.tempId;
 
 export interface IOutgoingMessageCallbacks {
-  readonly onSuccess?: (message: ITextRoomMessage) => void;
+  readonly onSuccess?: (message: IChatMessage) => void;
   readonly onError?: (error: unknown) => void;
 }
 
@@ -56,7 +52,7 @@ export const OutgoingMessagesStore = signalStore(
   withState<OutgoingState>({ uploadProgress: {} }),
   withEntities<IOutgoingMessage>(),
   withProps(() => {
-    const created$ = new Subject<ITextRoomMessage>();
+    const created$ = new Subject<IChatMessage>();
     return {
       created$,
       messageCreated$: created$.asObservable(),
@@ -414,7 +410,7 @@ export const OutgoingMessagesStore = signalStore(
         }
       };
 
-      const resolve = (message: ITextRoomMessage): boolean => {
+      const resolve = (message: IChatMessage): boolean => {
         const user = currentUser();
         const clientId = message.clientId;
         if (!clientId || !user || message.senderId !== user.id) {

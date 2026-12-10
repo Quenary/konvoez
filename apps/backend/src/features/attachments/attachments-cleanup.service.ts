@@ -21,7 +21,7 @@ import {
 } from '@shared/services/file.service';
 import { AppService } from '@shared/services/app.service';
 import { SettingsService } from '../settings/settings.service';
-import { TextRoomsDomainEvents } from '../text-rooms/text-rooms.events';
+import { ChatDomainEvents } from '../chat/chat.events';
 import { RoomsDomainEvents } from '../rooms/rooms.events';
 import { UsersDomainEvents } from '../users/users.events';
 import { MessageAttachmentEntity } from './attachments.entity';
@@ -65,7 +65,7 @@ export class AttachmentsCleanupService
     }
   }
 
-  @OnEvent(TextRoomsDomainEvents.MESSAGE_DELETED)
+  @OnEvent(ChatDomainEvents.MESSAGE_DELETED)
   @OnEvent(RoomsDomainEvents.ROOM_DELETED)
   @OnEvent(UsersDomainEvents.USER_DELETED)
   public onDeleted(): void {

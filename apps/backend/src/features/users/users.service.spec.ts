@@ -23,7 +23,7 @@ import { ApiErrorCode } from '@konvoez/shared';
 import { UsersService } from './users.service';
 import { UserEntity } from './users.entity';
 import { HashService } from '@shared/services/hash.service';
-import { MessageEntity } from '../text-rooms/text-rooms.entity';
+import { MessageEntity } from '../chat/chat.entity';
 import {
   USER_AVATARS_BUCKET,
   type FileService,
@@ -532,6 +532,73 @@ describe('UsersService', () => {
       mockForkedEm.findOne.mockResolvedValueOnce(null);
 
       await expect(service.findSessionState(999)).resolves.toBeNull();
+    });
+  });
+
+  describe('create and uniqueness', () => {
+    it('creates a user with the already hashed password', async () => {
+      mockRepo.create.mockReturnValueOnce(mockUser);
+
+      const created = await service.create({
+        username: 'new_user',
+        fullname: 'New User',
+        email: 'new@example.com',
+        passwordHash: 'hashed_password',
+        isOwner: false,
+      });
+
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        {
+          username: 'new_user',
+          fullname: 'New User',
+          email: 'new@example.com',
+          password: 'hashed_password',
+          isOwner: false,
+        },
+        { persist: true },
+      );
+      expect(mockEm.persist).not.toHaveBeenCalled();
+      expect(mockEm.flush).toHaveBeenCalled();
+      expect(created).toBe(mockUser);
+    });
+
+    it('saves an existing user in the request context', async () => {
+      await service.save(mockUser);
+
+      expect(mockEm.persist).toHaveBeenCalledWith(mockUser);
+      expect(mockEm.flush).toHaveBeenCalled();
+    });
+
+    it('reports a taken username, including when another id is excluded', async () => {
+      mockForkedEm.findOne.mockResolvedValueOnce(mockUser);
+      await expect(service.isUsernameTaken('test_user')).resolves.toBe(true);
+      expect(mockForkedEm.findOne).toHaveBeenCalledWith(
+        UserEntity,
+        { username: 'test_user' },
+        { fields: ['id'] },
+      );
+
+      mockForkedEm.findOne.mockResolvedValueOnce(null);
+      await expect(service.isUsernameTaken('test_user', 1)).resolves.toBe(
+        false,
+      );
+      expect(mockForkedEm.findOne).toHaveBeenCalledWith(
+        UserEntity,
+        { username: 'test_user', id: { $ne: 1 } },
+        { fields: ['id'] },
+      );
+    });
+
+    it('reports a taken email', async () => {
+      mockForkedEm.findOne.mockResolvedValueOnce(null);
+      await expect(service.isEmailTaken('free@example.com')).resolves.toBe(
+        false,
+      );
+      expect(mockForkedEm.findOne).toHaveBeenCalledWith(
+        UserEntity,
+        { email: 'free@example.com' },
+        { fields: ['id'] },
+      );
     });
   });
 });

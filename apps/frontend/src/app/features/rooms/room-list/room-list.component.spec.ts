@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { Sanitizer, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
@@ -11,9 +11,12 @@ import {
   TVoiceRoomPeerUser,
 } from '@konvoez/shared';
 import { WA_IS_TOUCH } from '@ng-web-apis/platform';
+import { RolesStore } from '@core/stores/roles.store';
 import { RoomsStore } from '@core/stores/rooms.store';
+import { UsersStore } from '@core/stores/users.store';
 import { VoiceLobbyStore } from '@core/voice/voice-lobby.store';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { RoomListComponent } from './room-list.component';
 import { RoomManageService } from '../room-manage.service';
@@ -40,7 +43,7 @@ describe('RoomListComponent', () => {
     pendingEmail: null,
   };
 
-  const textRoom: IRoom = {
+  const chatRoom: IRoom = {
     id: 10,
     name: 'general',
     type: ERoomType.TEXT,
@@ -84,9 +87,12 @@ describe('RoomListComponent', () => {
   });
 
   const lobby = signal<Record<number, Record<number, TVoiceRoomPeerUser>>>({});
+  const drafts = signal<
+    Record<string, { id: string; content: string; updatedAt: Date }>
+  >({});
 
   const mockRoomsStore = {
-    textRooms: signal([textRoom]),
+    chatRooms: signal([chatRoom]),
     voiceRooms: signal([voiceRoom]),
     loadAll: vi.fn(),
   };
@@ -105,6 +111,7 @@ describe('RoomListComponent', () => {
 
   beforeEach(async () => {
     lobby.set({});
+    drafts.set({});
     mockRoomManageService.reorderRooms.mockClear();
 
     await TestBed.configureTestingModule({
@@ -132,7 +139,16 @@ describe('RoomListComponent', () => {
             roomUnreadCount: vi.fn().mockReturnValue(0),
           },
         },
+        {
+          provide: Sanitizer,
+          useValue: {
+            sanitize: vi.fn((_ctx: unknown, val: string | null) => val ?? ''),
+          },
+        },
+        { provide: UsersStore, useValue: { entityMap: signal({}) } },
+        { provide: RolesStore, useValue: { rolesById: signal({}) } },
         { provide: WA_IS_TOUCH, useValue: () => false },
+        { provide: MessageDraftsStore, useValue: { entityMap: drafts } },
       ],
     }).compileComponents();
 
@@ -151,15 +167,56 @@ describe('RoomListComponent', () => {
     );
   });
 
+  it('shows a draft icon to the left of the chevron', () => {
+    drafts.set({
+      'room:10': {
+        id: 'room:10',
+        content: '<p>secret draft</p>',
+        updatedAt: new Date(),
+      },
+    });
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const icons = [...el.querySelectorAll('tui-icon')].map(
+      (icon) => icon.getAttribute('style') ?? '',
+    );
+    const draftAt = icons.findIndex((style) =>
+      style.includes('message-circle-more'),
+    );
+    const chevronAt = icons.findIndex((style) =>
+      style.includes('chevron-right'),
+    );
+    expect(draftAt).toBeGreaterThanOrEqual(0);
+    expect(chevronAt).toBeGreaterThan(draftAt);
+    expect(el.textContent).toContain('secret draft');
+  });
+
+  it('does not show a draft icon on a voice room', () => {
+    drafts.set({
+      'room:20': {
+        id: 'room:20',
+        content: '<p>voice</p>',
+        updatedAt: new Date(),
+      },
+    });
+    fixture.componentRef.setInput('type', ERoomType.VOICE);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('app-message-draft-slot'),
+    ).toBeNull();
+  });
+
   it('exposes text rooms when type is TEXT', () => {
-    expect(component['roomView'].textRooms()).toEqual([textRoom]);
+    expect(component['roomView'].chatRooms()).toEqual([chatRoom]);
   });
 
   it('selects a room on click', () => {
     const item: HTMLElement =
       fixture.nativeElement.querySelector('app-list-item');
     item.click();
-    expect(mockRoomNavigationService.selectRoom).toHaveBeenCalledWith(textRoom);
+    expect(mockRoomNavigationService.selectRoom).toHaveBeenCalledWith(chatRoom);
   });
 
   it.each([

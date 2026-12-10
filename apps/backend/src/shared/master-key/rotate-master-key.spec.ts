@@ -5,6 +5,7 @@ import path from 'path';
 import { MikroORM, type Options } from '@mikro-orm/core';
 import { hashRecoveryCode, hmacSha256Hex, unwrapRecoveryHmacKey } from './hmac';
 import {
+  CHAT_DRAFT_PURPOSE,
   CHAT_MESSAGE_PURPOSE,
   CHAT_SEARCH_PURPOSE,
   TWO_FACTOR_SECRET_PURPOSE,
@@ -115,6 +116,12 @@ describe('rotateMasterKey', () => {
     };
     expect(decryptSecretBox(newKey, stored.content, CHAT_MESSAGE_PURPOSE)).toBe(
       plain,
+    );
+    const draft = db.prepare('select content from message_drafts').get() as {
+      content: string;
+    };
+    expect(decryptSecretBox(newKey, draft.content, CHAT_DRAFT_PURPOSE)).toBe(
+      'draft text',
     );
     expect(() =>
       decryptSecretBox(oldKey, stored.content, CHAT_MESSAGE_PURPOSE),
@@ -461,6 +468,10 @@ async function seed(
     `insert into messages (id, created_at, content, sender_id, recipient_id)
      values (?, CURRENT_TIMESTAMP, ?, 1, 1)`,
   ).run(messageId, encryptSecretBox(oldKey, plain, CHAT_MESSAGE_PURPOSE));
+  db.prepare(
+    `insert into message_drafts (user_id, recipient_id, content, updated_at)
+     values (1, 1, ?, CURRENT_TIMESTAMP)`,
+  ).run(encryptSecretBox(oldKey, 'draft text', CHAT_DRAFT_PURPOSE));
   for (const trigram of extractTrigrams(plain)) {
     db.prepare(
       `insert into message_search_tokens (message_id, token_hash) values (?, ?)`,

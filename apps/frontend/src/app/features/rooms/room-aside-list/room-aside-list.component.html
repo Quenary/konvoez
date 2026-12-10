@@ -46,8 +46,8 @@
   [style.margin-top.rem]="1"
   [style.color]="'var(--tui-text-secondary)'"
   tuiAsideItem
-  [iconStart]="icons['text-rooms']"
-  routerLink="/text-room"
+  [iconStart]="icons['chat-rooms']"
+  routerLink="/chat"
   routerLinkActive="active"
   [routerLinkActiveOptions]="{ exact: true }">
   {{ 'MENU.TEXT' | translate }}
@@ -65,9 +65,9 @@
   class="room-rows"
   cdkDropList
   [cdkDropListDisabled]="!roomView.canManageRooms()"
-  [cdkDropListEnterPredicate]="isTextRoomDrag"
-  (cdkDropListDropped)="onTextRoomDropped($event)">
-  @for (room of roomView.textRooms(); track room.id) {
+  [cdkDropListEnterPredicate]="isChatRoomDrag"
+  (cdkDropListDropped)="onChatRoomDropped($event)">
+  @for (room of roomView.chatRooms(); track room.id) {
     <button
       class="room-item"
       tuiAsideItem
@@ -84,6 +84,11 @@
         [ngTemplateOutlet]="textLeading"
         [ngTemplateOutletContext]="{ $implicit: room }" />
       <span tuiFade>{{ room.name }}</span>
+      @if (!collapsed()) {
+        <app-message-draft-slot
+          [roomId]="room.id"
+          [withText]="false" />
+      }
     </button>
   }
 </div>

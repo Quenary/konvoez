@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { Sanitizer, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { MockStore, provideMockStore } from '@ngrx/store/testing';
@@ -22,10 +22,12 @@ import { UnreadCountsStore } from '@core/chat/unread-counts.store';
 import { AudioActivityService } from '@core/services/audio-activity.service';
 import { DirectCallService } from '@core/services/direct-call.service';
 import { VoiceSessionService } from '@core/services/voice-session.service';
+import { RolesStore } from '@core/stores/roles.store';
 import { RoomsStore } from '@core/stores/rooms.store';
 import { UsersStore } from '@core/stores/users.store';
 import { VoiceAudioPreferencesStore } from '@core/voice/voice-audio-preferences.store';
 import { VoiceLobbyStore } from '@core/voice/voice-lobby.store';
+import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
 import { UserDialogService } from '@shared/user-dialog/user-dialog.service';
 import { RoomManageService } from '../room-manage.service';
 import { RoomNavigationService } from '../room-navigation.service';
@@ -71,7 +73,7 @@ describe('RoomAsideListComponent', () => {
     updatedAt: null,
   };
 
-  const textRoom: IRoom = {
+  const chatRoom: IRoom = {
     id: 10,
     name: 'general',
     type: ERoomType.TEXT,
@@ -107,6 +109,9 @@ describe('RoomAsideListComponent', () => {
   const hangingCallUserId = signal<number | null>(null);
   const interlocutor = signal<IUserSafe | null>(null);
   const roomMentions = signal<Record<number, number>>({});
+  const drafts = signal<
+    Record<string, { id: string; content: string; updatedAt: Date }>
+  >({});
   const roomUnreadCount = vi.fn().mockReturnValue(0);
   const entityMap = signal<Record<number, IUserSafe>>({
     [me.id]: me,
@@ -127,7 +132,7 @@ describe('RoomAsideListComponent', () => {
   const roomsStore = {
     loadAll: vi.fn(),
     create: vi.fn(),
-    textRooms: signal([textRoom]),
+    chatRooms: signal([chatRoom]),
     voiceRooms: signal([voiceRoom]),
   };
 
@@ -156,6 +161,7 @@ describe('RoomAsideListComponent', () => {
     entityMap.set({ [me.id]: me, [bob.id]: bob });
     isTouch.set(false);
     roomMentions.set({});
+    drafts.set({});
     roomUnreadCount.mockReturnValue(0);
 
     await TestBed.configureTestingModule({
@@ -190,6 +196,13 @@ describe('RoomAsideListComponent', () => {
             interlocutor,
           },
         },
+        {
+          provide: Sanitizer,
+          useValue: {
+            sanitize: vi.fn((_ctx: unknown, val: string | null) => val ?? ''),
+          },
+        },
+        { provide: RolesStore, useValue: { rolesById: signal({}) } },
         { provide: UsersStore, useValue: usersStore },
         {
           provide: UnreadCountsStore,
@@ -205,6 +218,7 @@ describe('RoomAsideListComponent', () => {
         },
         { provide: WA_IS_TOUCH, useValue: isTouch },
         { provide: TuiAsideComponent, useValue: { expanded: signal(true) } },
+        { provide: MessageDraftsStore, useValue: { entityMap: drafts } },
         {
           provide: VoiceAudioPreferencesStore,
           useValue: {
@@ -345,9 +359,9 @@ describe('RoomAsideListComponent', () => {
 
   it('renders @ badge with accent appearance when room has unread mentions and unread messages', () => {
     roomUnreadCount.mockImplementation((id: number) =>
-      id === textRoom.id ? 3 : 0,
+      id === chatRoom.id ? 3 : 0,
     );
-    roomMentions.set({ [textRoom.id]: 1 });
+    roomMentions.set({ [chatRoom.id]: 1 });
     fixture.detectChanges();
 
     const roomItem = fixture.nativeElement.querySelector('.room-item');
@@ -360,9 +374,9 @@ describe('RoomAsideListComponent', () => {
 
   it('renders unread count badge when room has unread messages and no mentions', () => {
     roomUnreadCount.mockImplementation((id: number) =>
-      id === textRoom.id ? 3 : 0,
+      id === chatRoom.id ? 3 : 0,
     );
-    roomMentions.set({ [textRoom.id]: 0 });
+    roomMentions.set({ [chatRoom.id]: 0 });
     fixture.detectChanges();
 
     const roomItem = fixture.nativeElement.querySelector('.room-item');
@@ -399,7 +413,7 @@ describe('RoomAsideListComponent', () => {
     const roomItem: HTMLButtonElement =
       fixture.nativeElement.querySelector('.room-item');
     roomItem.click();
-    expect(roomNavigationService.selectRoom).toHaveBeenCalledWith(textRoom);
+    expect(roomNavigationService.selectRoom).toHaveBeenCalledWith(chatRoom);
   });
 
   it('computes canMoveMembers true for users with MOVE_MEMBERS or owners', () => {
@@ -462,7 +476,7 @@ describe('RoomAsideListComponent', () => {
     const reorderSpy = vi.spyOn(roomManageService, 'reorderRooms');
     const dummyContainer = {} as never;
 
-    component['onTextRoomDropped']({
+    component['onChatRoomDropped']({
       previousIndex: 0,
       currentIndex: 1,
       previousContainer: dummyContainer,
@@ -479,7 +493,7 @@ describe('RoomAsideListComponent', () => {
     expect(reorderSpy).toHaveBeenCalledWith(ERoomType.VOICE, 1, 0);
 
     reorderSpy.mockClear();
-    component['onTextRoomDropped']({
+    component['onChatRoomDropped']({
       previousIndex: 1,
       currentIndex: 1,
       previousContainer: dummyContainer,
@@ -487,7 +501,7 @@ describe('RoomAsideListComponent', () => {
     } as never);
     expect(reorderSpy).not.toHaveBeenCalled();
 
-    component['onTextRoomDropped']({
+    component['onChatRoomDropped']({
       previousIndex: 0,
       currentIndex: 1,
       previousContainer: {} as never,
@@ -496,21 +510,45 @@ describe('RoomAsideListComponent', () => {
     expect(reorderSpy).not.toHaveBeenCalled();
   });
 
+  it('shows a draft icon on an expanded text room', () => {
+    drafts.set({
+      'room:10': {
+        id: 'room:10',
+        content: '<p>aside draft</p>',
+        updatedAt: new Date(),
+      },
+    });
+    fixture.detectChanges();
+
+    const row: HTMLElement = fixture.nativeElement.querySelector(
+      '.room-rows .room-item',
+    );
+    const icon = row.querySelector<HTMLElement>('tui-icon.draft-icon');
+    expect(icon?.getAttribute('style')).toContain('message-circle-more');
+    expect(row.textContent).not.toContain('aside draft');
+
+    fixture.componentRef.setInput('collapsed', true);
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('.room-rows app-message-draft-slot'),
+    ).toBeNull();
+  });
+
   it('distinguishes room drag from peer drag in predicates', () => {
     const voiceRoomDrag = { data: { id: 1, type: ERoomType.VOICE } } as never;
-    const textRoomDrag = { data: { id: 2, type: ERoomType.TEXT } } as never;
+    const chatRoomDrag = { data: { id: 2, type: ERoomType.TEXT } } as never;
     const peerDrag = { data: { id: 3, canMove: true } } as never;
 
     expect(component['isRoomDrag'](voiceRoomDrag)).toBe(true);
-    expect(component['isRoomDrag'](textRoomDrag)).toBe(false);
+    expect(component['isRoomDrag'](chatRoomDrag)).toBe(false);
     expect(component['isRoomDrag'](peerDrag)).toBe(false);
 
-    expect(component['isTextRoomDrag'](textRoomDrag)).toBe(true);
-    expect(component['isTextRoomDrag'](voiceRoomDrag)).toBe(false);
-    expect(component['isTextRoomDrag'](peerDrag)).toBe(false);
+    expect(component['isChatRoomDrag'](chatRoomDrag)).toBe(true);
+    expect(component['isChatRoomDrag'](voiceRoomDrag)).toBe(false);
+    expect(component['isChatRoomDrag'](peerDrag)).toBe(false);
 
     expect(component['isPeerDrag'](peerDrag)).toBe(true);
     expect(component['isPeerDrag'](voiceRoomDrag)).toBe(false);
-    expect(component['isPeerDrag'](textRoomDrag)).toBe(false);
+    expect(component['isPeerDrag'](chatRoomDrag)).toBe(false);
   });
 });

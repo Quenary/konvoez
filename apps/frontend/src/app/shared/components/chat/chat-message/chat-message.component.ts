@@ -30,11 +30,11 @@ import { TuiResponsiveDialogService } from '@taiga-ui/addon-mobile';
 import { TuiEditorSocket } from '@taiga-ui/editor';
 import { TuiAutoColorPipe } from '@taiga-ui/kit';
 import {
-  canDeleteTextRoomMessage,
-  canPinTextRoomMessage,
+  canDeleteChatMessage,
+  canPinChatMessage,
   EMessageKind,
   IMentionSet,
-  ITextRoomMessageReply,
+  IChatMessageReply,
   IUserSafe,
 } from '@konvoez/shared';
 import { SettingsStore } from '@core/stores/settings.store';
@@ -322,7 +322,7 @@ export class ChatMessageComponent implements OnDestroy {
     const currentUser = this.currentUser();
     const message = this.message();
     const outgoing = this.outgoing();
-    return !outgoing && canDeleteTextRoomMessage(message, currentUser);
+    return !outgoing && canDeleteChatMessage(message, currentUser);
   });
   protected readonly isPinned = computed(() =>
     Boolean(this.message().pinnedAt),
@@ -338,7 +338,7 @@ export class ChatMessageComponent implements OnDestroy {
       !outgoing &&
       !atLimit &&
       (message.kind ?? EMessageKind.DEFAULT) === EMessageKind.DEFAULT &&
-      canPinTextRoomMessage(message, currentUser)
+      canPinChatMessage(message, currentUser)
     );
   });
 
@@ -484,7 +484,7 @@ export class ChatMessageComponent implements OnDestroy {
   }
 
   protected onReplyQuoteActivate(
-    reply: ITextRoomMessageReply,
+    reply: IChatMessageReply,
     interactive: boolean,
   ): void {
     if (!interactive) {
@@ -493,7 +493,7 @@ export class ChatMessageComponent implements OnDestroy {
     this.onReplyQuoteClick(reply);
   }
 
-  protected onReplyQuoteClick(reply: ITextRoomMessageReply): void {
+  protected onReplyQuoteClick(reply: IChatMessageReply): void {
     if (reply.isDeleted) {
       this.tuiNotificationService
         .open(this.translateService.instant('ROOMS.ORIGINAL_MESSAGE_DELETED'), {

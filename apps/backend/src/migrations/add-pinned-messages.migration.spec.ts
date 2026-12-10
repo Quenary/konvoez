@@ -80,7 +80,9 @@ describe('Migration20261128021457_AddPinnedMessages', () => {
         [JSON.stringify([EPermission.CONNECT_VOICE])],
       );
 
-    await orm.migrator.up();
+    await orm.migrator.up({
+      to: 'Migration20261128021457_AddPinnedMessages',
+    });
 
     const messageColumns = db
       .prepare("pragma table_info('messages')")

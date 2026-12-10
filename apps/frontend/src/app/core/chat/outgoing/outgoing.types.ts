@@ -4,8 +4,8 @@ import {
   INLINE_IMAGE_MIMES,
   INLINE_VIDEO_MIMES,
   IAttachment,
-  ITextRoomCreateMessage,
-  ITextRoomMessage,
+  IChatCreateMessage,
+  IChatMessage,
 } from '@konvoez/shared';
 import { v4 } from 'uuid';
 
@@ -50,8 +50,8 @@ export type TOutgoingPhase =
 
 export interface IOutgoingMessage {
   readonly tempId: string;
-  readonly data: ITextRoomCreateMessage;
-  readonly replyTo: ITextRoomMessage['replyTo'];
+  readonly data: IChatCreateMessage;
+  readonly replyTo: IChatMessage['replyTo'];
   readonly createdAt: Date;
   readonly files: readonly IOutgoingFile[];
   readonly state: TOutgoingPhase;

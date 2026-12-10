@@ -19,7 +19,7 @@ import {
   type FileService,
 } from '@shared/services/file.service';
 import { UsersDomainEvents, emitUsersDomainEvent } from './users.events';
-import { MessageEntity } from '../text-rooms/text-rooms.entity';
+import { MessageEntity } from '../chat/chat.entity';
 import { UserEntity } from './users.entity';
 import { GetUserSafeDto, GetUserFullDto } from './users.dto';
 import { PermissionsFacade } from '../permissions/permissions.facade';
@@ -71,6 +71,48 @@ export class UsersService {
       );
     }
     return user;
+  }
+
+  async isUsernameTaken(username: string, exceptId?: number): Promise<boolean> {
+    return this.isTaken(
+      exceptId == null ? { username } : { username, id: { $ne: exceptId } },
+    );
+  }
+
+  async isEmailTaken(email: string, exceptId?: number): Promise<boolean> {
+    return this.isTaken(
+      exceptId == null ? { email } : { email, id: { $ne: exceptId } },
+    );
+  }
+
+  async create(data: {
+    username: string;
+    fullname: string;
+    email: string;
+    passwordHash: string;
+    isOwner: boolean;
+  }): Promise<UserEntity> {
+    return ensureRequestContext(this.em, async () => {
+      const user = this.repo.create(
+        {
+          username: data.username,
+          fullname: data.fullname,
+          email: data.email,
+          password: data.passwordHash,
+          isOwner: data.isOwner,
+        },
+        { persist: true },
+      );
+      await this.em.flush();
+      return user;
+    });
+  }
+
+  async save(user: UserEntity): Promise<void> {
+    await ensureRequestContext(this.em, async () => {
+      this.em.persist(user);
+      await this.em.flush();
+    });
   }
 
   async findSessionState(id: number): Promise<{
@@ -506,6 +548,12 @@ export class UsersService {
 
   getAvatarUrl(key: string | null | undefined): string | null {
     return key ? `/api/v1/users/avatar/stream?key=${key}` : null;
+  }
+
+  private async isTaken(where: FilterQuery<UserEntity>): Promise<boolean> {
+    const em = this.em.fork();
+    const existing = await em.findOne(UserEntity, where, { fields: ['id'] });
+    return existing != null;
   }
 
   private async deleteStoredFile(

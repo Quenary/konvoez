@@ -20,6 +20,7 @@ import { UnreadCountsStore } from '@core/chat/unread-counts.store';
 import { UsersStore } from '@core/stores/users.store';
 import { IUserSafe } from '@konvoez/shared';
 import { ListItemComponent } from '@shared/components/list-item/list-item.component';
+import { MessageDraftSlotComponent } from '@shared/components/message-draft-slot/message-draft-slot.component';
 import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.component';
 
 import { icons } from '@constants';
@@ -28,6 +29,7 @@ import { icons } from '@constants';
   selector: 'app-direct-chat-item',
   imports: [
     ListItemComponent,
+    MessageDraftSlotComponent,
     TuiAvatar,
     TranslatePipe,
     UserAvatarComponent,

@@ -1,16 +1,15 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs';
-import { Global, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
+import { RolesModule } from '../roles/roles.module';
 import { UserEntity } from './users.entity';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { UsersAvatarsService } from './users-avatars.service';
-import { UserPresenceService } from './user-presence.service';
 
-@Global()
 @Module({
-  imports: [MikroOrmModule.forFeature([UserEntity])],
+  imports: [MikroOrmModule.forFeature([UserEntity]), RolesModule],
   controllers: [UsersController],
-  providers: [UsersService, UsersAvatarsService, UserPresenceService],
-  exports: [UsersService, UsersAvatarsService, UserPresenceService],
+  providers: [UsersService, UsersAvatarsService],
+  exports: [UsersService, UsersAvatarsService],
 })
 export class UsersModule {}

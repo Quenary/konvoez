@@ -45,6 +45,7 @@ import { UserAvatarComponent } from '@shared/components/user-avatar/user-avatar.
 import { UserContextMenuComponent } from '@shared/components/user-context-menu/user-context-menu.component';
 import { createLongtapClickGuard } from '@shared/functions/longtap-click-guard.function';
 import { UserDialogService } from '@shared/user-dialog/user-dialog.service';
+import { MessageDraftSlotComponent } from '@shared/components/message-draft-slot/message-draft-slot.component';
 import { icons } from '@constants';
 import { RoomContextMenuComponent } from '../room-context-menu/room-context-menu.component';
 import { RoomManageService } from '../room-manage.service';
@@ -88,6 +89,7 @@ export interface IRoomWithPeers extends IVoiceRoomRow {
     RoomPeerComponent,
     RoomContextMenuComponent,
     UserContextMenuComponent,
+    MessageDraftSlotComponent,
   ],
   providers: [RoomViewService],
   templateUrl: './room-aside-list.component.html',
@@ -150,7 +152,7 @@ export class RoomAsideListComponent {
     }));
   });
 
-  protected readonly isTextRoomDrag = (drag: CdkDrag): boolean => {
+  protected readonly isChatRoomDrag = (drag: CdkDrag): boolean => {
     const data = drag.data as { type?: ERoomType; canMove?: boolean } | null;
     return Boolean(
       data && data.type === ERoomType.TEXT && !('canMove' in data),
@@ -204,7 +206,7 @@ export class RoomAsideListComponent {
     this.openPeerDialog(peer);
   }
 
-  protected onTextRoomDropped(event: CdkDragDrop<unknown>): void {
+  protected onChatRoomDropped(event: CdkDragDrop<unknown>): void {
     if (event.previousContainer !== event.container) return;
     if (event.previousIndex === event.currentIndex) return;
     this.roomManageService.reorderRooms(

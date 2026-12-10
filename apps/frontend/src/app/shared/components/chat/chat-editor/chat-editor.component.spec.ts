@@ -22,6 +22,7 @@ import {
   EMessageKind,
   EPermission,
   ERoomType,
+  isEmptyMessageHtml,
   IAttachment,
   IRoleSummary,
   IRoom,
@@ -30,6 +31,11 @@ import {
 } from '@konvoez/shared';
 import { createLocalFile } from '@core/chat/outgoing/outgoing.types';
 import { CHAT_MENTIONS_ENABLED } from './chat-mentions-enabled.token';
+import {
+  DraftConflictError,
+  MessageDraftsStore,
+} from '../message-drafts.store';
+import { of, Subject, throwError } from 'rxjs';
 import { IMentionSuggestionVm } from './mention-suggestions/mention-suggestions.component';
 
 describe('ChatEditorComponent', () => {
@@ -132,6 +138,32 @@ describe('ChatEditorComponent', () => {
     open: vi.fn().mockReturnValue({ subscribe: vi.fn() }),
   };
 
+  const serverDrafts = signal(
+    new Map<string, { content: string; updatedAt: Date }>(),
+  );
+  const messageDraftsStub = {
+    draft: (key: string) => serverDrafts().get(key) ?? null,
+    save: vi.fn((key: string, content: string) => {
+      const empty = isEmptyMessageHtml(content);
+      const updatedAt = empty ? null : new Date();
+      serverDrafts.update((current) => {
+        const next = new Map(current);
+        if (empty || updatedAt == null) {
+          next.delete(key);
+        } else {
+          next.set(key, { content, updatedAt });
+        }
+        return next;
+      });
+      return of({
+        roomId: key.startsWith('room:') ? Number(key.slice(5)) : null,
+        recipientId: key.startsWith('dm:') ? Number(key.slice(3)) : null,
+        content: empty ? null : content,
+        updatedAt,
+      });
+    }),
+  };
+
   const mockSettingsStore = {
     attachmentsEnabled: signal(true),
     attachmentsMaxFileSize: signal(50 * 1024 * 1024),
@@ -146,6 +178,8 @@ describe('ChatEditorComponent', () => {
     mentionableRoles.set([adminRole]);
     rolesMap.set({ 10: adminRole });
     roomsDict.set({});
+    serverDrafts.set(new Map());
+    messageDraftsStub.save.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [ChatEditorComponent],
@@ -159,6 +193,7 @@ describe('ChatEditorComponent', () => {
         { provide: UsersStore, useValue: mockUsersStore },
         { provide: RolesStore, useValue: mockRolesStore },
         { provide: RoomsStore, useValue: mockRoomsStore },
+        { provide: MessageDraftsStore, useValue: messageDraftsStub },
       ],
     })
       .overrideComponent(ChatEditorComponent, {
@@ -518,6 +553,364 @@ describe('ChatEditorComponent', () => {
     fixture.componentRef.setInput('editableMessage', null);
   });
 
+  it('restores a server draft when the chat opens', () => {
+    const updatedAt = new Date('2026-12-10T00:00:00.000Z');
+    serverDrafts.set(
+      new Map([['room:1', { content: '<p>kept</p>', updatedAt }]]),
+    );
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    expect(component['control'].value).toBe('<p>kept</p>');
+  });
+
+  it('saves composer text and clears it on the server', async () => {
+    fixture.componentRef.setInput('draftKey', 'room:4');
+    TestBed.flushEffects();
+    component['persistDraft']('room:4', '<p>note</p>');
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenCalledWith(
+      'room:4',
+      '<p>note</p>',
+      null,
+    );
+
+    messageDraftsStub.save.mockClear();
+    component['appliedContent'] = '<p>note</p>';
+    component['persistDraft']('room:4', '<p></p>');
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenCalledWith(
+      'room:4',
+      '<p></p>',
+      null,
+    );
+  });
+
+  it('clears the saved draft after send once in-flight saves finish', async () => {
+    const updatedAt = new Date('2026-12-10T00:00:00.000Z');
+    fixture.componentRef.setInput('draftKey', 'room:4');
+    TestBed.flushEffects();
+    serverDrafts.set(
+      new Map([['room:4', { content: '<p>note</p>', updatedAt }]]),
+    );
+    component['control'].setValue('<p>note</p>');
+    component.onSubmit();
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenCalledTimes(1);
+    expect(messageDraftsStub.save).toHaveBeenCalledWith('room:4', '', null);
+    expect(component['control'].value).toBe('');
+  });
+
+  it('retries a clear once when send loses the version', async () => {
+    const updatedAt = new Date('2026-12-10T04:00:00.000Z');
+    fixture.componentRef.setInput('draftKey', 'room:4');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>mine</p>');
+    messageDraftsStub.save.mockImplementationOnce(() =>
+      throwError(
+        () =>
+          new DraftConflictError({
+            roomId: 4,
+            recipientId: null,
+            content: '<p>other</p>',
+            updatedAt,
+          }),
+      ),
+    );
+    component.onSubmit();
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenNthCalledWith(
+      1,
+      'room:4',
+      '',
+      null,
+    );
+    expect(messageDraftsStub.save).toHaveBeenNthCalledWith(
+      2,
+      'room:4',
+      '',
+      updatedAt,
+    );
+    expect(component['control'].value).toBe('');
+  });
+
+  it('clears a stored draft when the message has only files', async () => {
+    const updatedAt = new Date('2026-12-10T00:00:00.000Z');
+    fixture.componentRef.setInput('draftKey', 'room:4');
+    TestBed.flushEffects();
+    serverDrafts.set(
+      new Map([['room:4', { content: '<p>old</p>', updatedAt }]]),
+    );
+    TestBed.flushEffects();
+    component['control'].setValue('', { emitEvent: false });
+    component['files'].set([
+      createLocalFile(new File(['a'], 'a.png', { type: 'image/png' })),
+    ]);
+    messageDraftsStub.save.mockClear();
+    component.onSubmit();
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenCalledWith(
+      'room:4',
+      '',
+      updatedAt,
+    );
+  });
+
+  it('does not save while the composer text changes', async () => {
+    fixture.componentRef.setInput('draftKey', 'room:4');
+    TestBed.flushEffects();
+    vi.useFakeTimers();
+    try {
+      messageDraftsStub.save.mockClear();
+      component['control'].setValue('<p>note</p>');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(messageDraftsStub.save).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('saves the composer when the document is hidden', async () => {
+    fixture.componentRef.setInput('draftKey', 'room:4');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>note</p>', { emitEvent: false });
+    messageDraftsStub.save.mockClear();
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    visibility.mockRestore();
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenCalledWith(
+      'room:4',
+      '<p>note</p>',
+      null,
+    );
+  });
+
+  it('saves the previous chat when the composer switches', async () => {
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>note</p>', { emitEvent: false });
+    messageDraftsStub.save.mockClear();
+    fixture.componentRef.setInput('draftKey', 'room:2');
+    TestBed.flushEffects();
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenCalledWith(
+      'room:1',
+      '<p>note</p>',
+      null,
+    );
+  });
+
+  it('keeps typed text when the chat is reopened before the save finishes', async () => {
+    const pending = new Subject<{
+      roomId: number | null;
+      recipientId: number | null;
+      content: string | null;
+      updatedAt: Date | null;
+    }>();
+    messageDraftsStub.save.mockImplementationOnce(() => pending);
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>note</p>', { emitEvent: false });
+    fixture.componentRef.setInput('draftKey', 'room:2');
+    TestBed.flushEffects();
+    await Promise.resolve();
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    expect(component['control'].value).toBe('<p>note</p>');
+    pending.next({
+      roomId: 1,
+      recipientId: null,
+      content: '<p>note</p>',
+      updatedAt: new Date('2026-12-10T02:00:00.000Z'),
+    });
+    pending.complete();
+    await component['saveTail'];
+    expect(component['control'].value).toBe('<p>note</p>');
+  });
+
+  it('does not write a cleared draft back after a conflict', async () => {
+    const pending = new Subject<never>();
+    messageDraftsStub.save.mockImplementationOnce(() => pending);
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>note</p>', { emitEvent: false });
+    component['persistDraft']('room:1', '<p>note</p>');
+    await Promise.resolve();
+    pending.error(
+      new DraftConflictError({
+        roomId: 1,
+        recipientId: null,
+        content: null,
+        updatedAt: null,
+      }),
+    );
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the composer when a message edit starts', async () => {
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>note</p>', { emitEvent: false });
+    messageDraftsStub.save.mockClear();
+    fixture.componentRef.setInput('editableMessage', mockReplyMessage);
+    TestBed.flushEffects();
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenCalledTimes(1);
+    expect(messageDraftsStub.save).toHaveBeenCalledWith(
+      'room:1',
+      '<p>note</p>',
+      null,
+    );
+  });
+
+  it('saves the composer when the editor is destroyed', async () => {
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>note</p>', { emitEvent: false });
+    messageDraftsStub.save.mockClear();
+    fixture.destroy();
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenCalledWith(
+      'room:1',
+      '<p>note</p>',
+      null,
+    );
+  });
+
+  it('retries a queued draft after the chat changes', async () => {
+    const baseUpdatedAt = new Date('2026-12-10T01:00:00.000Z');
+    const serverUpdatedAt = new Date('2026-12-10T02:00:00.000Z');
+    const pending = new Subject<{
+      roomId: number | null;
+      recipientId: number | null;
+      content: string | null;
+      updatedAt: Date | null;
+    }>();
+    messageDraftsStub.save.mockImplementationOnce(() => pending);
+    messageDraftsStub.save.mockImplementationOnce(() =>
+      throwError(
+        () =>
+          new DraftConflictError({
+            roomId: 1,
+            recipientId: null,
+            content: '<p>b</p>',
+            updatedAt: serverUpdatedAt,
+          }),
+      ),
+    );
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    component['appliedContent'] = '<p>a</p>';
+    component['appliedUpdatedAt'] = baseUpdatedAt;
+    component['control'].setValue('<p>b</p>', { emitEvent: false });
+    component['persistDraft']('room:1', '<p>b</p>');
+    await Promise.resolve();
+    component['control'].setValue('<p>c</p>', { emitEvent: false });
+    fixture.componentRef.setInput('draftKey', 'room:2');
+    TestBed.flushEffects();
+    pending.next({
+      roomId: 1,
+      recipientId: null,
+      content: '<p>b</p>',
+      updatedAt: serverUpdatedAt,
+    });
+    pending.complete();
+    await component['saveTail'];
+    expect(messageDraftsStub.save).toHaveBeenNthCalledWith(
+      2,
+      'room:1',
+      '<p>c</p>',
+      baseUpdatedAt,
+    );
+    expect(messageDraftsStub.save).toHaveBeenNthCalledWith(
+      3,
+      'room:1',
+      '<p>c</p>',
+      serverUpdatedAt,
+    );
+    expect(component['control'].value).toBe('');
+  });
+
+  it('does not rewrite the composer when the same draft is stored again', () => {
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>mine</p>', { emitEvent: false });
+    component['appliedContent'] = '<p>mine</p>';
+    const setValue = vi.spyOn(component['control'], 'setValue');
+    const updatedAt = new Date('2026-12-10T03:00:00.000Z');
+    serverDrafts.set(
+      new Map([
+        ['room:1', { content: '<p>mine</p>', updatedAt }],
+        [
+          'room:2',
+          {
+            content: '<p>other</p>',
+            updatedAt: new Date('2026-12-10T03:00:01.000Z'),
+          },
+        ],
+      ]),
+    );
+    TestBed.flushEffects();
+    expect(setValue).not.toHaveBeenCalled();
+    expect(component['appliedUpdatedAt']).toBe(updatedAt);
+  });
+
+  it('does not replace the composer while its save is in flight', async () => {
+    const pending = new Subject<never>();
+    messageDraftsStub.save.mockImplementationOnce(() => pending);
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>mine</p>', { emitEvent: false });
+    component['persistDraft']('room:1', '<p>mine</p>');
+    serverDrafts.set(
+      new Map([
+        [
+          'room:1',
+          {
+            content: '<p>other</p>',
+            updatedAt: new Date('2026-12-10T02:00:00.000Z'),
+          },
+        ],
+      ]),
+    );
+    TestBed.flushEffects();
+    expect(component['control'].value).toBe('<p>mine</p>');
+    pending.complete();
+    await component['saveTail'];
+  });
+
+  it('applies a remote clear only while the composer matches the saved text', () => {
+    const updatedAt = new Date('2026-12-10T00:00:00.000Z');
+    serverDrafts.set(
+      new Map([['room:1', { content: '<p>kept</p>', updatedAt }]]),
+    );
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    TestBed.flushEffects();
+    component['control'].setValue('<p>local</p>');
+    serverDrafts.set(new Map());
+    TestBed.flushEffects();
+    expect(component['control'].value).toBe('<p>local</p>');
+
+    component['appliedContent'] = '<p>kept</p>';
+    component['control'].setValue('<p>kept</p>', { emitEvent: false });
+    serverDrafts.set(new Map());
+    TestBed.flushEffects();
+    expect(component['control'].value).toBe('');
+  });
+
+  it('does not store an edited message as a draft', () => {
+    fixture.componentRef.setInput('draftKey', 'room:1');
+    fixture.componentRef.setInput('editableMessage', mockReplyMessage);
+    TestBed.flushEffects();
+    messageDraftsStub.save.mockClear();
+    component['control'].setValue('<p>changed edit</p>');
+    component.onSubmit();
+    expect(messageDraftsStub.save).not.toHaveBeenCalled();
+  });
+
   it('stashes composer files when the chat changes', () => {
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:draft');
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
@@ -545,6 +938,7 @@ describe('ChatEditorComponent', () => {
         { provide: UsersStore, useValue: mockUsersStore },
         { provide: RolesStore, useValue: mockRolesStore },
         { provide: RoomsStore, useValue: mockRoomsStore },
+        { provide: MessageDraftsStore, useValue: messageDraftsStub },
       ],
     }).compileComponents();
     const realFixture = TestBed.createComponent(ChatEditorComponent);
@@ -609,6 +1003,7 @@ describe('ChatEditorComponent', () => {
           { provide: UsersStore, useValue: mockUsersStore },
           { provide: RolesStore, useValue: mockRolesStore },
           { provide: RoomsStore, useValue: mockRoomsStore },
+          { provide: MessageDraftsStore, useValue: messageDraftsStub },
           { provide: CHAT_MENTIONS_ENABLED, useValue: true },
         ],
       })
