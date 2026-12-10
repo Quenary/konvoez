@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { UsersDomainEvents, emitUsersDomainEvent } from './users.events';
-import { UsersService } from './users.service';
+import { UsersDomainEvents, emitUsersDomainEvent } from '../users/users.events';
+import { UsersService } from '../users/users.service';
 
 @Injectable()
 export class UserPresenceService {

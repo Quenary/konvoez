@@ -8,8 +8,9 @@ import { InvitesModule } from '../invites/invites.module';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { PasswordRecoveryCodeEntity } from './password-recovery-code.entity';
 import { EmailVerificationCodeEntity } from './email-verification-code.entity';
-import { UserEntity } from '../users/users.entity';
 import { TwoFactorModule } from '../two-factor/two-factor.module';
+import { UsersModule } from '../users/users.module';
+import { RolesModule } from '../roles/roles.module';
 
 @Global()
 @Module({
@@ -18,10 +19,11 @@ import { TwoFactorModule } from '../two-factor/two-factor.module';
     SettingsModule,
     InvitesModule,
     TwoFactorModule,
+    UsersModule,
+    RolesModule,
     MikroOrmModule.forFeature([
       PasswordRecoveryCodeEntity,
       EmailVerificationCodeEntity,
-      UserEntity,
     ]),
   ],
   controllers: [AuthController],

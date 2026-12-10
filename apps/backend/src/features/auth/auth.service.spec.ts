@@ -35,6 +35,7 @@ import { JwtService } from '@nestjs/jwt';
 import { JsonWebTokenError } from '@nestjs/jwt';
 import { AuthService } from './auth.service';
 import { TwoFactorService } from '../two-factor/two-factor.service';
+import { PermissionsFacade } from '../permissions/permissions.facade';
 
 import { AppService } from '@shared/services/app.service';
 import { HashService } from '@shared/services/hash.service';
@@ -74,10 +75,6 @@ describe('AuthService', () => {
   let cacheManager: jest.Mocked<Pick<Cache, 'get' | 'set' | 'del'>>;
   let twoFactorService: { verifyLoginCode: jest.Mock };
   let eventEmitter: { emit: jest.Mock };
-  let userRepo: {
-    findOne: jest.Mock;
-    create: jest.Mock;
-  };
   let recoveryCodeRepo: {
     find: jest.Mock;
     create: jest.Mock;
@@ -172,13 +169,6 @@ describe('AuthService', () => {
     verifiedMailerService = {
       sendNotification: jest.fn().mockResolvedValue(undefined),
     };
-    userRepo = {
-      findOne: jest.fn().mockResolvedValue(null),
-      create: jest.fn().mockImplementation((data) => ({
-        ...mockUserEntity,
-        ...data,
-      })),
-    };
     eventEmitter = { emit: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -246,6 +236,13 @@ describe('AuthService', () => {
             count: jest.fn(),
             setPassword: jest.fn(),
             updateLastLoginAt: jest.fn().mockResolvedValue(undefined),
+            isUsernameTaken: jest.fn().mockResolvedValue(false),
+            isEmailTaken: jest.fn().mockResolvedValue(false),
+            create: jest.fn().mockImplementation((data) => ({
+              ...mockUserEntity,
+              ...data,
+              password: data.passwordHash,
+            })),
           },
         },
         {
@@ -259,10 +256,6 @@ describe('AuthService', () => {
         {
           provide: EventEmitter2,
           useValue: eventEmitter,
-        },
-        {
-          provide: getRepositoryToken(UserEntity),
-          useValue: userRepo,
         },
         {
           provide: getRepositoryToken(PasswordRecoveryCodeEntity),
@@ -280,6 +273,12 @@ describe('AuthService', () => {
           provide: TwoFactorService,
           useValue: {
             verifyLoginCode: jest.fn(),
+          },
+        },
+        {
+          provide: PermissionsFacade,
+          useValue: {
+            hasAllPermissions: jest.fn().mockResolvedValue(true),
           },
         },
         {
@@ -899,16 +898,14 @@ describe('AuthService', () => {
         setupToken: validToken,
       });
 
-      expect(userRepo.create).toHaveBeenCalledWith(
+      expect(usersService.create).toHaveBeenCalledWith(
         expect.objectContaining({
           username: createDto.username,
           email: createDto.email,
           isOwner: true,
-          password: 'hashed_password',
+          passwordHash: 'hashed_password',
         }),
-        { persist: true },
       );
-      expect(em.flush).toHaveBeenCalled();
       expect(cacheManager.del).toHaveBeenCalledWith(
         service['ownerSetupTokenCacheKey'],
       );
@@ -932,11 +929,10 @@ describe('AuthService', () => {
 
       const result = await service.register(createDto);
 
-      expect(userRepo.create).toHaveBeenCalledWith(
+      expect(usersService.create).toHaveBeenCalledWith(
         expect.objectContaining({
           isOwner: false,
         }),
-        { persist: true },
       );
       expect(cacheManager.get).not.toHaveBeenCalled();
       expect(eventEmitter.emit).toHaveBeenCalledWith(
@@ -948,24 +944,22 @@ describe('AuthService', () => {
 
     it('should throw ConflictException when username is already taken', async () => {
       usersService.count.mockResolvedValue(1);
-      userRepo.findOne.mockResolvedValueOnce(mockUserEntity);
+      usersService.isUsernameTaken.mockResolvedValueOnce(true);
 
       await expect(service.register(createDto)).rejects.toMatchObject({
         code: ApiErrorCode.AUTH_USERNAME_TAKEN,
       });
-      expect(userRepo.create).not.toHaveBeenCalled();
+      expect(usersService.create).not.toHaveBeenCalled();
     });
 
     it('should throw ConflictException when email is already taken', async () => {
       usersService.count.mockResolvedValue(1);
-      userRepo.findOne
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(mockUserEntity);
+      usersService.isEmailTaken.mockResolvedValueOnce(true);
 
       await expect(service.register(createDto)).rejects.toMatchObject({
         code: ApiErrorCode.AUTH_EMAIL_TAKEN,
       });
-      expect(userRepo.create).not.toHaveBeenCalled();
+      expect(usersService.create).not.toHaveBeenCalled();
     });
 
     it('should throw ForbiddenException when INVITE_ONLY_SIGN_UP is true and no invite code provided', async () => {
@@ -993,7 +987,7 @@ describe('AuthService', () => {
         ...mockUserDto,
       };
 
-      userRepo.create.mockReturnValueOnce(createdMember);
+      usersService.create.mockReturnValueOnce(createdMember);
       usersService.toSafeDtoWithPermissions.mockResolvedValueOnce(memberPublic);
       hashService.hash.mockResolvedValueOnce('hashed_password');
 
@@ -1004,11 +998,10 @@ describe('AuthService', () => {
         'valid-code-123',
         createDto.email,
       );
-      expect(userRepo.create).toHaveBeenCalledWith(
+      expect(usersService.create).toHaveBeenCalledWith(
         expect.objectContaining({
           isOwner: false,
         }),
-        { persist: true },
       );
       expect(invitesService.consume).toHaveBeenCalledWith(
         mockInvite,
@@ -1032,7 +1025,7 @@ describe('AuthService', () => {
       await expect(service.register(dtoWithCode)).rejects.toMatchObject({
         code: ApiErrorCode.INVITE_INVALID,
       });
-      expect(userRepo.create).not.toHaveBeenCalled();
+      expect(usersService.create).not.toHaveBeenCalled();
       expect(invitesService.consume).not.toHaveBeenCalled();
     });
 
@@ -1048,7 +1041,7 @@ describe('AuthService', () => {
       const createdMember = {
         ...mockUserEntity,
       } as unknown as UserEntity;
-      userRepo.create.mockReturnValueOnce(createdMember);
+      usersService.create.mockReturnValueOnce(createdMember);
       hashService.hash.mockResolvedValueOnce('hashed_password');
 
       invitesService.consume.mockRejectedValueOnce(

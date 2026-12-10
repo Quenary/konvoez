@@ -16,6 +16,9 @@ import {
 } from './chat.entity';
 import { AttachmentsModule } from '../attachments/attachments.module';
 import { SettingsModule } from '../settings/settings.module';
+import { UsersModule } from '../users/users.module';
+import { RoomsModule } from '../rooms/rooms.module';
+import { RolesModule } from '../roles/roles.module';
 import { MentionsService } from './mentions.service';
 import { ChatScopeService } from './chat-scope.service';
 import { ChatMessageProjectionService } from './chat-message-projection.service';
@@ -38,6 +41,9 @@ import { ChatMessagesService } from './chat-messages.service';
     ]),
     AttachmentsModule,
     SettingsModule,
+    UsersModule,
+    RoomsModule,
+    RolesModule,
   ],
   controllers: [ChatController],
   providers: [

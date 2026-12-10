@@ -31,6 +31,7 @@ import * as crypto from 'crypto';
 import { UserEntity } from '../users/users.entity';
 import { GetUserFullDto } from '../users/users.dto';
 import {
+  EPermission,
   ESettingKey,
   IPasswordRecoveryConfirm,
   IPasswordRecoveryRequest,
@@ -46,6 +47,7 @@ import {
 import { Cache } from '@nestjs/cache-manager';
 import { SettingsService } from '../settings/settings.service';
 import { InvitesService } from '../invites/invites.service';
+import { PermissionsFacade } from '../permissions/permissions.facade';
 import { InviteEntity } from '../invites/invites.entity';
 import { InjectRepository } from '@mikro-orm/nestjs';
 import { EntityManager, EntityRepository, raw } from '@mikro-orm/core';
@@ -78,9 +80,8 @@ export class AuthService implements OnApplicationBootstrap {
     private readonly settingsService: SettingsService,
     private readonly invitesService: InvitesService,
     private readonly twoFactorService: TwoFactorService,
+    private readonly permissionsFacade: PermissionsFacade,
     private readonly eventEmitter: EventEmitter2,
-    @InjectRepository(UserEntity)
-    private readonly userRepo: EntityRepository<UserEntity>,
     @InjectRepository(PasswordRecoveryCodeEntity)
     private readonly recoveryCodeRepo: EntityRepository<PasswordRecoveryCodeEntity>,
     @InjectRepository(EmailVerificationCodeEntity)
@@ -530,6 +531,13 @@ export class AuthService implements OnApplicationBootstrap {
     return data as AuthJWTData & { exp: number; iat: number };
   }
 
+  hasAllPermissions(
+    user: GetUserFullDto,
+    permissions: readonly EPermission[],
+  ): Promise<boolean> {
+    return this.permissionsFacade.hasAllPermissions(user, permissions);
+  }
+
   /**
    * Get current user info by access token
    * @param req request
@@ -861,18 +869,16 @@ ${token}
     dto: AuthRegisterDto,
     isOwner: boolean,
   ): Promise<UserEntity> {
-    const existingUsername = await this.userRepo.findOne({
-      username: dto.username,
-    });
-    if (existingUsername) {
+    const usernameTaken = await this.usersService.isUsernameTaken(dto.username);
+    if (usernameTaken) {
       throw AppException.conflict(
         ApiErrorCode.AUTH_USERNAME_TAKEN,
         'Username already taken',
       );
     }
 
-    const existingEmail = await this.userRepo.findOne({ email: dto.email });
-    if (existingEmail) {
+    const emailTaken = await this.usersService.isEmailTaken(dto.email);
+    if (emailTaken) {
       throw AppException.conflict(
         ApiErrorCode.AUTH_EMAIL_TAKEN,
         'Email already taken',
@@ -887,18 +893,14 @@ ${token}
       );
     }
 
-    const password = await this.hashService.hash(dto.password);
-    const { setupToken: _, inviteCode: __, ...userData } = dto;
-    const user = this.userRepo.create(
-      {
-        ...userData,
-        password,
-        isOwner,
-      },
-      { persist: true },
-    );
-    await this.em.flush();
-    return user;
+    const passwordHash = await this.hashService.hash(dto.password);
+    return this.usersService.create({
+      username: dto.username,
+      fullname: dto.fullname,
+      email: dto.email,
+      passwordHash,
+      isOwner,
+    });
   }
 
   private tokenTtlSeconds(type: 'access' | 'refresh'): number {

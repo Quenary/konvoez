@@ -1,7 +1,7 @@
 import type { EventEmitter2 } from '@nestjs/event-emitter';
-import { UsersDomainEvents } from './users.events';
+import { UsersDomainEvents } from '../users/users.events';
 import { UserPresenceService } from './user-presence.service';
-import type { UsersService } from './users.service';
+import type { UsersService } from '../users/users.service';
 
 describe('UserPresenceService', () => {
   let service: UserPresenceService;

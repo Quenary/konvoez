@@ -1,11 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@mikro-orm/nestjs';
-import { EntityManager, EntityRepository } from '@mikro-orm/core';
+import { wrap } from '@mikro-orm/core';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ApiErrorCode } from '@konvoez/shared';
 import { AppException } from '@shared/errors/app.exception';
 import { UsersDomainEvents, emitUsersDomainEvent } from '../users/users.events';
-import { UserEntity } from '../users/users.entity';
 import { GetUserSafeDto, GetUserFullDto } from '../users/users.dto';
 import { UsersService } from '../users/users.service';
 import { RoomsFacade } from '../rooms/rooms.facade';
@@ -16,31 +14,25 @@ import { UpdateProfileDto } from './profile.dto';
 
 @Injectable()
 export class ProfileService {
-  private readonly em: EntityManager;
-
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly repo: EntityRepository<UserEntity>,
     private readonly usersService: UsersService,
     private readonly roomsFacade: RoomsFacade,
     private readonly eventEmitter: EventEmitter2,
     private readonly authService: AuthService,
     private readonly mailService: MailService,
     private readonly verifiedMailerService: VerifiedMailerService,
-  ) {
-    this.em = this.repo.getEntityManager();
-  }
+  ) {}
 
   async updateSelf(
     author: GetUserSafeDto,
     dto: UpdateProfileDto,
   ): Promise<{ user: GetUserFullDto; sessionVersion?: number }> {
     if (dto.username) {
-      const existingUsername = await this.repo.findOne({
-        username: dto.username,
-        id: { $ne: author.id },
-      });
-      if (existingUsername) {
+      const usernameTaken = await this.usersService.isUsernameTaken(
+        dto.username,
+        author.id,
+      );
+      if (usernameTaken) {
         throw AppException.conflict(
           ApiErrorCode.AUTH_USERNAME_TAKEN,
           'Username already taken',
@@ -52,11 +44,11 @@ export class ProfileService {
 
     if (dto.email) {
       const normalizedEmail = dto.email.trim().toLowerCase();
-      const existingEmail = await this.repo.findOne({
-        email: normalizedEmail,
-        id: { $ne: author.id },
-      });
-      if (existingEmail) {
+      const emailTaken = await this.usersService.isEmailTaken(
+        normalizedEmail,
+        author.id,
+      );
+      if (emailTaken) {
         throw AppException.conflict(
           ApiErrorCode.AUTH_EMAIL_TAKEN,
           'Email already taken',
@@ -88,7 +80,7 @@ export class ProfileService {
     }
 
     const { password, email: _, ...data } = dto;
-    this.repo.assign(user, data);
+    wrap(user).assign(data);
 
     let sessionVersion: number | undefined;
     if (password) {
@@ -101,8 +93,7 @@ export class ProfileService {
         html: '<p>Your Konvoez account password has been changed successfully.</p>',
       });
     } else {
-      this.em.persist(user);
-      await this.em.flush();
+      await this.usersService.save(user);
     }
 
     const publicDto = await this.usersService.toSafeDtoWithPermissions(user);
@@ -161,8 +152,7 @@ export class ProfileService {
       );
     }
     user.emailVerified = true;
-    this.em.persist(user);
-    await this.em.flush();
+    await this.usersService.save(user);
 
     const publicDto = await this.usersService.toSafeDtoWithPermissions(user);
     emitUsersDomainEvent(
@@ -185,11 +175,11 @@ export class ProfileService {
       );
     }
 
-    const existingEmail = await this.repo.findOne({
-      email: user.pendingEmail,
-      id: { $ne: user.id },
-    });
-    if (existingEmail) {
+    const emailTaken = await this.usersService.isEmailTaken(
+      user.pendingEmail,
+      user.id,
+    );
+    if (emailTaken) {
       throw AppException.conflict(
         ApiErrorCode.AUTH_EMAIL_TAKEN,
         'Email already taken',
@@ -215,8 +205,7 @@ export class ProfileService {
     user.email = newEmail;
     user.pendingEmail = null;
     user.emailVerified = true;
-    this.em.persist(user);
-    await this.em.flush();
+    await this.usersService.save(user);
 
     if (oldEmailVerified) {
       await this.verifiedMailerService.sendNotification(
@@ -279,8 +268,7 @@ export class ProfileService {
     }
     user.pendingEmail = null;
     await this.authService.cancelPendingVerificationCodes(user.id);
-    this.em.persist(user);
-    await this.em.flush();
+    await this.usersService.save(user);
 
     const publicDto = await this.usersService.toSafeDtoWithPermissions(user);
     emitUsersDomainEvent(

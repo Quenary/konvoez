@@ -7,11 +7,15 @@ import { AttachmentUploadInterceptor } from './attachment-upload.interceptor';
 import { MimeSnifferService } from './mime-sniffer.service';
 import { AttachmentsCleanupService } from './attachments-cleanup.service';
 import { SettingsModule } from '../settings/settings.module';
+import { UsersModule } from '../users/users.module';
+import { RoomsModule } from '../rooms/rooms.module';
 
 @Module({
   imports: [
     MikroOrmModule.forFeature([MessageAttachmentEntity]),
     SettingsModule,
+    UsersModule,
+    RoomsModule,
   ],
   controllers: [AttachmentsController],
   providers: [
