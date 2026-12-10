@@ -10,6 +10,15 @@ export function isExactlyOneChatTarget(value: {
   return (value.roomId == null) !== (value.recipientId == null);
 }
 
+export function assertExactlyOneChatTarget(value: {
+  roomId?: number | null;
+  recipientId?: number | null;
+}): void {
+  if (!isExactlyOneChatTarget(value)) {
+    throw new Error('Either recipientId or chatRoomId must be provided');
+  }
+}
+
 type TextRoomMessageAccess = {
   senderId: number;
   recipientId?: number | null;

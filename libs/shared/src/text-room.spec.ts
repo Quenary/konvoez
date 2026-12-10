@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  assertExactlyOneChatTarget,
   canDeleteTextRoomMessage,
   canPinTextRoomMessage,
   isExactlyOneChatTarget,
@@ -138,5 +139,23 @@ describe('isExactlyOneChatTarget', () => {
     { name: 'neither omitted', value: {}, expected: false },
   ])('$name', ({ value, expected }) => {
     expect(isExactlyOneChatTarget(value)).toBe(expected);
+  });
+});
+
+describe('assertExactlyOneChatTarget', () => {
+  it.each([
+    { name: 'room only', value: { roomId: 1, recipientId: null } },
+    { name: 'dm only', value: { roomId: null, recipientId: 2 } },
+  ])('accepts $name', ({ value }) => {
+    expect(() => assertExactlyOneChatTarget(value)).not.toThrow();
+  });
+
+  it.each([
+    { name: 'both', value: { roomId: 1, recipientId: 2 } },
+    { name: 'neither', value: {} },
+  ])('rejects $name', ({ value }) => {
+    expect(() => assertExactlyOneChatTarget(value)).toThrow(
+      'Either recipientId or chatRoomId must be provided',
+    );
   });
 });

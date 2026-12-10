@@ -15,6 +15,13 @@ import {
 import { AttachmentsModule } from '../attachments/attachments.module';
 import { SettingsModule } from '../settings/settings.module';
 import { MentionsService } from './mentions.service';
+import { ChatScopeService } from './chat-scope.service';
+import { ChatMessageProjectionService } from './chat-message-projection.service';
+import { ChatDraftsService } from './chat-drafts.service';
+import { ChatReactionsService } from './chat-reactions.service';
+import { ChatReadsService } from './chat-reads.service';
+import { ChatPinnedService } from './chat-pinned.service';
+import { ChatMessagesService } from './chat-messages.service';
 
 @Module({
   imports: [
@@ -31,7 +38,18 @@ import { MentionsService } from './mentions.service';
     SettingsModule,
   ],
   controllers: [TextRoomsController],
-  providers: [TextRoomsGateway, TextRoomsService, MentionsService],
+  providers: [
+    TextRoomsGateway,
+    TextRoomsService,
+    MentionsService,
+    ChatScopeService,
+    ChatMessageProjectionService,
+    ChatDraftsService,
+    ChatReactionsService,
+    ChatReadsService,
+    ChatPinnedService,
+    ChatMessagesService,
+  ],
   exports: [TextRoomsService, MentionsService],
 })
 export class TextRoomsModule {}
