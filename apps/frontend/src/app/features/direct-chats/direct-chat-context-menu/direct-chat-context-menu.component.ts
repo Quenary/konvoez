@@ -14,6 +14,9 @@ import { IUserSafe } from '@konvoez/shared';
 import { icons } from '@constants';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { DirectChatsStore } from '../direct-chats.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
+import { routerPath } from '@shared/functions/router-path.function';
+import { Router } from '@angular/router';
 
 @Component({
   selector: 'app-direct-chat-context-menu',
@@ -25,6 +28,8 @@ import { DirectChatsStore } from '../direct-chats.store';
 export class DirectChatContextMenuComponent {
   private readonly ngrxStore = inject(Store);
   private readonly directChatsStore = inject(DirectChatsStore);
+  private readonly unreadMarksStore = inject(UnreadMarksStore);
+  private readonly router = inject(Router);
 
   public readonly user = input.required<IUserSafe>();
   public readonly closeMenu = output<void>();
@@ -43,6 +48,11 @@ export class DirectChatContextMenuComponent {
     return this.directChatsStore.pinnedUserIds().includes(user.id);
   });
 
+  protected readonly canMarkUnread = computed(() => {
+    const user = this.user();
+    return this.directChatsStore.persistedChatIds().includes(user.id);
+  });
+
   protected readonly canTogglePin = computed(() => {
     const user = this.user();
     const isPinned = this.isPinned();
@@ -58,5 +68,18 @@ export class DirectChatContextMenuComponent {
       this.directChatsStore.pinChat(user);
     }
     this.closeMenu.emit();
+  }
+
+  protected onMarkUnread(): void {
+    const user = this.user();
+    this.unreadMarksStore.mark({ roomId: null, recipientId: user.id });
+    if (this.isDirectChatOpen(user.id)) {
+      void this.router.navigate(['/direct']);
+    }
+    this.closeMenu.emit();
+  }
+
+  private isDirectChatOpen(userId: number): boolean {
+    return routerPath(this.router.url) === `/direct/${userId}`;
   }
 }

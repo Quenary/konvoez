@@ -12,6 +12,7 @@ import { VoiceSessionService } from '@core/services/voice-session.service';
 import { VoiceQualityService } from '@core/services/voice-quality.service';
 import { VoiceConnectionStore } from '@core/voice/voice-connection.store';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { RoomsStore } from '@core/stores/rooms.store';
 import { VoiceAudioPreferencesStore } from '@core/voice/voice-audio-preferences.store';
 import { VoiceLeaveService } from '@core/services/voice-leave.service';
@@ -26,13 +27,21 @@ describe('MobileTabBarComponent', () => {
   const mockActiveSession = signal<unknown | null>(null);
   const mockIsConnected = signal(false);
   const mockDirectTotal = signal(0);
+  const mockDirect = signal<Record<number, number>>({});
   const mockRooms = signal<Record<number, number>>({});
+  const mockMarkedDirectIds = signal(new Set<number>());
+  const mockMarkedRoomIds = signal(new Set<number>());
+  const mockChatRooms = signal<Array<{ id: number }>>([]);
 
   beforeEach(async () => {
     mockActiveSession.set(null);
     mockIsConnected.set(false);
     mockDirectTotal.set(0);
+    mockDirect.set({});
     mockRooms.set({});
+    mockMarkedDirectIds.set(new Set());
+    mockMarkedRoomIds.set(new Set());
+    mockChatRooms.set([]);
 
     await TestBed.configureTestingModule({
       imports: [MobileTabBarComponent],
@@ -71,13 +80,22 @@ describe('MobileTabBarComponent', () => {
           provide: UnreadCountsStore,
           useValue: {
             directTotal: mockDirectTotal,
+            direct: mockDirect,
             rooms: mockRooms,
+          },
+        },
+        {
+          provide: UnreadMarksStore,
+          useValue: {
+            markedDirectIds: mockMarkedDirectIds,
+            markedRoomIds: mockMarkedRoomIds,
           },
         },
         {
           provide: RoomsStore,
           useValue: {
             roomsDict: signal({}),
+            chatRooms: mockChatRooms,
           },
         },
         {
@@ -177,6 +195,28 @@ describe('MobileTabBarComponent', () => {
 
     expect(component['directUnreadCount']()).toBe(5);
     expect(component['chatRoomsUnreadCount']()).toBe(5);
+  });
+
+  it('adds one to navigation totals for marked chats with no unread messages', () => {
+    mockDirectTotal.set(5);
+    mockDirect.set({ 5: 5 });
+    mockRooms.set({ 1: 2, 2: 3 });
+    mockMarkedDirectIds.set(new Set([9]));
+    mockMarkedRoomIds.set(new Set([3]));
+    mockChatRooms.set([{ id: 3 }]);
+
+    expect(component['directUnreadCount']()).toBe(6);
+    expect(component['chatRoomsUnreadCount']()).toBe(6);
+  });
+
+  it('ignores marks for chats that are no longer listed', () => {
+    mockDirectTotal.set(5);
+    mockRooms.set({ 1: 2 });
+    mockMarkedDirectIds.set(new Set([9]));
+    mockMarkedRoomIds.set(new Set([3]));
+
+    expect(component['directUnreadCount']()).toBe(6);
+    expect(component['chatRoomsUnreadCount']()).toBe(2);
   });
 
   it('computes isSessionActive true when voice session or direct call is active', () => {

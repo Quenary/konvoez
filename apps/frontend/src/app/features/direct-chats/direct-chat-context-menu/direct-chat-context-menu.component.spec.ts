@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IUserSafe } from '@konvoez/shared';
 import { DirectChatsStore } from '../direct-chats.store';
 import { DirectChatContextMenuComponent } from './direct-chat-context-menu.component';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
+import { provideRouter, Router } from '@angular/router';
 
 describe('DirectChatContextMenuComponent', () => {
   let fixture: ComponentFixture<DirectChatContextMenuComponent>;
@@ -35,6 +37,7 @@ describe('DirectChatContextMenuComponent', () => {
   const persistedChatIds = signal<number[]>([mockUser.id]);
   const pinChat = vi.fn();
   const unpinChat = vi.fn();
+  const mark = vi.fn();
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -45,6 +48,7 @@ describe('DirectChatContextMenuComponent', () => {
       imports: [DirectChatContextMenuComponent],
       providers: [
         provideTranslateService(),
+        provideRouter([{ path: 'direct/:id', children: [] }]),
         provideStore({
           auth: () => ({ user: currentUser }),
         }),
@@ -52,6 +56,7 @@ describe('DirectChatContextMenuComponent', () => {
           provide: DirectChatsStore,
           useValue: { pinnedUserIds, persistedChatIds, pinChat, unpinChat },
         },
+        { provide: UnreadMarksStore, useValue: { mark } },
       ],
     }).compileComponents();
 
@@ -65,8 +70,9 @@ describe('DirectChatContextMenuComponent', () => {
     const closeSpy = vi.fn();
     component.closeMenu.subscribe(closeSpy);
 
-    const button: HTMLButtonElement | null =
-      fixture.nativeElement.querySelector('button');
+    const button = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (item: HTMLButtonElement) => item.textContent?.includes('DIRECT.PIN'),
+    );
     expect(button?.textContent).toContain('DIRECT.PIN');
     button?.click();
 
@@ -79,8 +85,9 @@ describe('DirectChatContextMenuComponent', () => {
     pinnedUserIds.set([mockUser.id]);
     fixture.detectChanges();
 
-    const button: HTMLButtonElement | null =
-      fixture.nativeElement.querySelector('button');
+    const button = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (item: HTMLButtonElement) => item.textContent?.includes('DIRECT.UNPIN'),
+    );
     expect(button?.textContent).toContain('DIRECT.UNPIN');
     button?.click();
 
@@ -93,6 +100,44 @@ describe('DirectChatContextMenuComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('button')).toBeNull();
+  });
+
+  it('marks a persisted chat unread and closes the open chat', async () => {
+    const closeSpy = vi.fn();
+    component.closeMenu.subscribe(closeSpy);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl(`/direct/${mockUser.id}`);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const button = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (item: HTMLButtonElement) =>
+        item.textContent?.includes('DIRECT.MARK_UNREAD'),
+    );
+    button?.click();
+
+    expect(mark).toHaveBeenCalledWith({
+      roomId: null,
+      recipientId: mockUser.id,
+    });
+    expect(navigate).toHaveBeenCalledWith(['/direct']);
+    expect(closeSpy).toHaveBeenCalled();
+  });
+
+  it('does not leave the list when marking a chat that is not open', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const button = [...fixture.nativeElement.querySelectorAll('button')].find(
+      (item: HTMLButtonElement) =>
+        item.textContent?.includes('DIRECT.MARK_UNREAD'),
+    );
+    button?.click();
+
+    expect(mark).toHaveBeenCalledWith({
+      roomId: null,
+      recipientId: mockUser.id,
+    });
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('labels Saved Messages with the saved-messages title', () => {

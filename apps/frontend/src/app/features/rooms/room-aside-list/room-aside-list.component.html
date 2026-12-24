@@ -3,7 +3,7 @@
   routerLink="/direct"
   routerLinkActive="active">
   <tui-badged-content class="aside-badge aside-badge--icon">
-    @if (unreadCountsStore.directTotal(); as count) {
+    @if (directNavTotal(); as count) {
       <tui-badge-notification
         size="s"
         tuiSlot="top">
@@ -185,6 +185,7 @@
 <ng-template
   #textLeading
   let-room>
+  @let markedRoomIds = unreadMarksStore.markedRoomIds();
   <tui-badged-content class="aside-badge">
     @if (roomView.mentionFlags()[room.id]) {
       <tui-badge-notification
@@ -200,6 +201,11 @@
         tuiSlot="top">
         {{ count > 99 ? '99+' : count }}
       </tui-badge-notification>
+    } @else if (markedRoomIds.has(room.id)) {
+      <tui-badge-notification
+        size="s"
+        tuiSlot="top"
+        [attr.aria-label]="'ROOMS.MARKED_UNREAD' | translate" />
     }
     <app-room-avatar
       size="xs"

@@ -18,6 +18,7 @@ import { RoomManageService } from '../room-manage.service';
 import { RoomsStore } from '@core/stores/rooms.store';
 import { VoiceLobbyStore } from '@core/voice/voice-lobby.store';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 
 describe('VoiceRoomsComponent', () => {
   let fixture: ComponentFixture<VoiceRoomsComponent>;
@@ -56,6 +57,10 @@ describe('VoiceRoomsComponent', () => {
         { provide: RoomsStore, useValue: mockRoomsStore },
         { provide: VoiceLobbyStore, useValue: mockVoiceLobbyStore },
         { provide: UnreadCountsStore, useValue: mockUnreadCountsStore },
+        {
+          provide: UnreadMarksStore,
+          useValue: { markedRoomIds: signal(new Set<number>()) },
+        },
         { provide: LayoutService, useValue: { isNarrow: signal(false) } },
         {
           provide: VoiceSessionService,

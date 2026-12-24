@@ -3,6 +3,15 @@
     [label]="
       isSelf() ? ('DIRECT.SAVED_MESSAGES' | translate) : user().username
     ">
+    @if (canMarkUnread()) {
+      <button
+        tuiOption
+        [iconEnd]="icons['message-circle']"
+        type="button"
+        (click)="onMarkUnread()">
+        {{ 'DIRECT.MARK_UNREAD' | translate }}
+      </button>
+    }
     @if (canTogglePin()) {
       <button
         tuiOption

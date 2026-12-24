@@ -25,6 +25,7 @@ The **unread divider** is placed before the first unread message of the initial 
 ## Reading and unread counts
 
 - Opening a chat does not clear its unread count. A message is marked read when at least half of it is visible in the list after scrolling has settled; messages that only scroll past are not marked. Requests are idempotent and are not repeated within the same session.
+- A user can mark a direct chat or a text room as unread. The mark is stored for that account and does not change read receipts. The list shows a badge without a count while the chat has no unread messages. Opening the chat clears the mark. A new message in that chat clears every mark on it, and the badge then shows the unread count. A service message does not clear the mark. Deleting the last message of a direct chat drops the marks on that chat. If the chat is open on the device that marks it, the chat closes. Other sessions of the same user receive `UNREAD_MARKS_CHANGED`.
 - Service messages do not count as unread messages and are excluded from read tracking.
 - The **scroll-to-bottom** button appears when the list is far from the bottom (more than 200 px) or newer pages exist. It shows the unread count; clicking it marks the chat as read and loads the latest page. Scrolling to the bottom alone does not mark everything as read.
 - **Read-all** marks other users' messages up to the newest message at that moment as read; messages that arrive later stay unread. It targets exactly one chat, either a room or a direct recipient.
@@ -39,6 +40,6 @@ The **unread divider** is placed before the first unread message of the initial 
 - When older history loads, the first visible message keeps its position on screen, including during momentum scrolling on iOS.
 - A short chat is shown at the bottom of the list.
 
-- After a socket reconnect the open chat loads the messages it missed, and unread counts and chat lists are reloaded: [App resume](frontend/APP_RESUME.md).
+- After a socket reconnect the open chat loads the messages it missed, and unread counts, unread marks and chat lists are reloaded: [App resume](frontend/APP_RESUME.md).
 
 Implementation details (virtualization, anchoring, read receipts): [Frontend chat list](frontend/CHAT_LIST.md).

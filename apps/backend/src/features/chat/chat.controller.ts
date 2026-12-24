@@ -36,6 +36,8 @@ import {
   UnpinAllDto,
   PinChatDto,
   PinnedChatsReorderDto,
+  UnreadChatMarkDto,
+  UnreadChatMarkListDto,
 } from './chat.dto';
 
 // TODO: remove 'text-rooms' in the next release, when installed PWAs call /api/v1/chat.
@@ -106,6 +108,41 @@ export class ChatController {
     @Body() dto: PinnedChatsReorderDto,
   ): Promise<GetUserSafeDto[]> {
     return await this.chatService.reorderPinnedChats(author, dto);
+  }
+
+  @Get('unread-marks')
+  @ApiOkResponse({
+    type: UnreadChatMarkListDto,
+    description: 'Get chats marked unread by the current user',
+  })
+  async getUnreadMarks(
+    @Author() author: GetUserSafeDto,
+  ): Promise<UnreadChatMarkListDto> {
+    return await this.chatService.listUnreadMarks(author);
+  }
+
+  @Post('unread-marks')
+  @ApiOkResponse({
+    type: UnreadChatMarkListDto,
+    description: 'Mark a text room or direct chat unread',
+  })
+  async markUnread(
+    @Author() author: GetUserSafeDto,
+    @Body() dto: UnreadChatMarkDto,
+  ): Promise<UnreadChatMarkListDto> {
+    return await this.chatService.markUnread(author, dto);
+  }
+
+  @Delete('unread-marks')
+  @ApiOkResponse({
+    type: UnreadChatMarkListDto,
+    description: 'Clear the unread mark of a text room or direct chat',
+  })
+  async unmarkUnread(
+    @Author() author: GetUserSafeDto,
+    @Body() dto: UnreadChatMarkDto,
+  ): Promise<UnreadChatMarkListDto> {
+    return await this.chatService.unmarkUnread(author, dto);
   }
 
   @Get('unread-counts')

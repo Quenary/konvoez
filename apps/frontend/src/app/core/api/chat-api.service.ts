@@ -14,6 +14,9 @@ import {
   IChatMessage,
   IChatReactionGroup,
   IChatUnreadCounts,
+  IUnreadChatMark,
+  IUnreadChatMarkList,
+  unreadChatMarkListSchema,
   IUserSafe,
   TPinMessageResponse,
   TChatReadAll,
@@ -200,6 +203,31 @@ export class ChatApiService {
         withCredentials: true,
       },
     );
+  }
+
+  getUnreadMarks(): Observable<IUnreadChatMarkList> {
+    return this.httpClient
+      .get<unknown>(`${environment.apiPath}/chat/unread-marks`, {
+        withCredentials: true,
+      })
+      .pipe(map((body) => unreadChatMarkListSchema.parse(body)));
+  }
+
+  markUnread(body: IUnreadChatMark): Observable<IUnreadChatMarkList> {
+    return this.httpClient
+      .post<unknown>(`${environment.apiPath}/chat/unread-marks`, body, {
+        withCredentials: true,
+      })
+      .pipe(map((body) => unreadChatMarkListSchema.parse(body)));
+  }
+
+  unmarkUnread(body: IUnreadChatMark): Observable<IUnreadChatMarkList> {
+    return this.httpClient
+      .delete<unknown>(`${environment.apiPath}/chat/unread-marks`, {
+        body,
+        withCredentials: true,
+      })
+      .pipe(map((response) => unreadChatMarkListSchema.parse(response)));
   }
 
   toggleReaction(

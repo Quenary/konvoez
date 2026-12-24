@@ -80,6 +80,7 @@
 <ng-template
   #textLeading
   let-room>
+  @let markedRoomIds = unreadMarksStore.markedRoomIds();
   <tui-badged-content class="room-badge">
     @if (roomView.mentionFlags()[room.id]) {
       <tui-badge-notification
@@ -95,6 +96,11 @@
         tuiSlot="top">
         {{ count > 99 ? '99+' : count }}
       </tui-badge-notification>
+    } @else if (markedRoomIds.has(room.id)) {
+      <tui-badge-notification
+        size="s"
+        tuiSlot="top"
+        [attr.aria-label]="'ROOMS.MARKED_UNREAD' | translate" />
     }
     <app-room-avatar
       size="xs"

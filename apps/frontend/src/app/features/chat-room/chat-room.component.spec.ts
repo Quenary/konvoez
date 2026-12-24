@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { provideTranslateService } from '@ngx-translate/core';
 import { RoomManageService } from '@features/rooms/room-manage.service';
 import { RoomsStore } from '@core/stores/rooms.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { ChatComponent } from '@shared/components/chat/chat.component';
 import { IRoom } from '@konvoez/shared';
 
@@ -37,6 +38,7 @@ describe('ChatRoomComponent', () => {
     setSearchQuery: vi.fn(),
     setSearchOpen: vi.fn(),
     clearSearch: vi.fn(),
+    target: vi.fn().mockReturnValue(null),
   };
 
   const mockRoomManageService = {
@@ -71,6 +73,10 @@ describe('ChatRoomComponent', () => {
         { provide: Router, useValue: { navigate: routerNavigate } },
         { provide: RoomsStore, useValue: mockRoomsStore },
         { provide: ChatStore, useValue: mockChatStore },
+        {
+          provide: UnreadMarksStore,
+          useValue: { mark: vi.fn() },
+        },
         { provide: RoomManageService, useValue: mockRoomManageService },
         {
           provide: ActivatedRoute,

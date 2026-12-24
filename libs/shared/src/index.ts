@@ -6,6 +6,7 @@ export * from './schemas/settings.schemas';
 export * from './schemas/chat.schemas';
 export * from './schemas/message-draft.schemas';
 export * from './schemas/pinned-chat.schemas';
+export * from './schemas/unread-chat-mark.schemas';
 export * from './schemas/user.schemas';
 export * from './schemas/role.schemas';
 export * from './schemas/profile.schemas';

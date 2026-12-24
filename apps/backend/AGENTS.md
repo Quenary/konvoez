@@ -64,11 +64,11 @@ The backend is a **modular monolith** in a single process. Organize by feature m
 
 ## Realtime and voice
 
-- Text: `ChatGateway` on `/ws/v1/chat` plus the `ChatService` facade. `ChatLegacyGateway` still accepts `/ws/v1/text`. `ChatRealtimeService` fans events out to both sockets. The facade delegates to `ChatMessagesService`, `ChatReadsService`, `ChatReactionsService`, `ChatPinnedService`, `ChatPinnedChatsService`, and `ChatDraftsService`. `ChatScopeService` owns chat targeting, and `ChatMessageProjectionService` assembles message DTOs. Voice: `VoiceRoomsGateway` + mediasoup state services. Entity sync: `EntitySyncGateway`. Notification sockets: `NotificationsGateway`.
+- Text: `ChatGateway` on `/ws/v1/chat` plus the `ChatService` facade. `ChatLegacyGateway` still accepts `/ws/v1/text`. `ChatRealtimeService` fans events out to both sockets. The facade delegates to `ChatMessagesService`, `ChatReadsService`, `ChatReactionsService`, `ChatPinnedService`, `ChatPinnedChatsService`, `ChatUnreadMarksService`, and `ChatDraftsService`. `ChatScopeService` owns chat targeting, and `ChatMessageProjectionService` assembles message DTOs. Voice: `VoiceRoomsGateway` + mediasoup state services. Entity sync: `EntitySyncGateway`. Notification sockets: `NotificationsGateway`.
 - Gateways handle connection lifecycle and fan-out; heavy persistence and encryption stay in services.
 - Keep signaling contracts and event enums in `@konvoez/shared`, so client and server payloads do not diverge.
 - Mediasoup state is process-local runtime state. Do not serialize it or share it across instances.
-- Marking messages read is idempotent: `POST /chat/read` inserts only missing records and emits `MESSAGES_READ` for newly read messages. `POST /chat/read-all` accepts exactly one of `roomId` or `recipientId` and marks messages up to the newest one at request start. Both publish `UNREAD_COUNTS_CHANGED`. `ChatReadsService` emits those events and `ChatGateway` fans them out. Client-side behavior: [Chat reading](../../docs/CHAT_READING.md).
+- Marking messages read is idempotent: `POST /chat/read` inserts only missing records and emits `MESSAGES_READ` for newly read messages. `POST /chat/read-all` accepts exactly one of `roomId` or `recipientId` and marks messages up to the newest one at request start. Both publish `UNREAD_COUNTS_CHANGED`. `ChatReadsService` emits those events and `ChatGateway` fans them out. Marking a chat unread stores a per-user flag and publishes `UNREAD_MARKS_CHANGED` without changing read receipts. Client-side behavior: [Chat reading](../../docs/CHAT_READING.md).
 
 ## Testing
 

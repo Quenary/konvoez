@@ -14,6 +14,7 @@ import { UserEntity } from '../users/users.entity';
 import { PinChatDto, PinnedChatsReorderDto } from './chat.dto';
 import { MessageEntity, PinnedChatEntity } from './chat.entity';
 import { ChatDomainEvents, emitChatDomainEvent } from './chat.events';
+import { assertDirectChatExists, hasDirectChat } from './direct-chat-exists';
 
 @Injectable()
 export class ChatPinnedChatsService {
@@ -38,7 +39,7 @@ export class ChatPinnedChatsService {
     dto: PinChatDto,
   ): Promise<GetUserSafeDto[]> {
     const chatUser = await this.usersService.findOne(dto.chatUserId);
-    await this.assertDirectChatExists(user.id, chatUser.id);
+    await assertDirectChatExists(this.messageRepository, user.id, chatUser.id);
     const pruned = await this.pruneOrphanPins(user.id);
     const inserted = await this.insertPin(user.id, chatUser.id);
     if (pruned || inserted) {
@@ -102,7 +103,7 @@ export class ChatPinnedChatsService {
     userId: number,
     chatUserId: number,
   ): Promise<void> {
-    if (await this.hasDirectChat(userId, chatUserId)) {
+    if (await hasDirectChat(this.messageRepository, userId, chatUserId)) {
       return;
     }
     const owners = userId === chatUserId ? [userId] : [userId, chatUserId];
@@ -193,38 +194,12 @@ export class ChatPinnedChatsService {
     );
   }
 
-  private async assertDirectChatExists(
-    userId: number,
-    chatUserId: number,
-  ): Promise<void> {
-    if (await this.hasDirectChat(userId, chatUserId)) {
-      return;
-    }
-    throw AppException.notFound(ApiErrorCode.NOT_FOUND, {
-      message: 'Direct chat not found',
-    });
-  }
-
   private assertChatUserId(chatUserId: number): void {
     if (!Number.isInteger(chatUserId) || chatUserId <= 0) {
       throw AppException.badRequest(ApiErrorCode.BAD_REQUEST, {
         message: 'Invalid chat user',
       });
     }
-  }
-
-  private async hasDirectChat(
-    userId: number,
-    chatUserId: number,
-  ): Promise<boolean> {
-    const existing = await this.messageRepository.findOne({
-      room: null,
-      $or: [
-        { sender: userId, recipient: chatUserId },
-        { sender: chatUserId, recipient: userId },
-      ],
-    });
-    return existing != null;
   }
 
   private async directChatPartnerIds(userId: number): Promise<Set<number>> {

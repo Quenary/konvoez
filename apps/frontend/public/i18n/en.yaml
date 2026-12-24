@@ -110,6 +110,8 @@ DIRECT:
   PINNED: Pinned
   PIN: Pin
   UNPIN: Unpin
+  MARK_UNREAD: Mark as unread
+  MARKED_UNREAD: Marked as unread
 CALL:
   START_CALL: Start call
   JOIN_CALL: Join call
@@ -224,6 +226,8 @@ ROOMS:
   EMPTY_TEXT_ROOMS: No text rooms
   EMPTY_VOICE_ROOMS: No voice rooms
   UNREAD_MENTIONS: Unread mentions
+  MARK_UNREAD: Mark as unread
+  MARKED_UNREAD: Marked as unread
   SEARCH_MESSAGES: Search messages...
   DELETED_MESSAGE: Deleted message
   ORIGINAL_MESSAGE_DELETED: Original message was deleted

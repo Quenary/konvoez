@@ -12,6 +12,7 @@ import { ChatDraftsService } from './chat-drafts.service';
 import { ChatMessageProjectionService } from './chat-message-projection.service';
 import { ChatMessagesService } from './chat-messages.service';
 import { ChatPinnedChatsService } from './chat-pinned-chats.service';
+import { ChatUnreadMarksService } from './chat-unread-marks.service';
 import { ChatPinnedService } from './chat-pinned.service';
 import { ChatReactionsService } from './chat-reactions.service';
 import { ChatReadsService } from './chat-reads.service';
@@ -26,6 +27,7 @@ import {
   MessageReactionEntity,
   PinnedChatEntity,
   PinnedMessageEntity,
+  UnreadChatMarkEntity,
 } from './chat.entity';
 
 export const mockUser: GetUserSafeDto = {
@@ -142,6 +144,13 @@ export function createChatTestContext() {
     create: jest.fn().mockImplementation((data) => data),
   } as unknown as jest.Mocked<EntityRepository<PinnedChatEntity>>;
 
+  const unreadChatMarkRepository = {
+    getEntityManager: jest.fn().mockReturnValue(em),
+    find: jest.fn().mockResolvedValue([]),
+    findOne: jest.fn().mockResolvedValue(null),
+    create: jest.fn().mockImplementation((data) => data),
+  } as unknown as jest.Mocked<EntityRepository<UnreadChatMarkEntity>>;
+
   const usersService = {
     findOne: jest.fn(),
     toSafeDto: jest.fn(),
@@ -158,6 +167,7 @@ export function createChatTestContext() {
     assertCanAccessRoom: jest.fn().mockResolvedValue({
       id: 10,
       name: 'general',
+      type: 'TEXT',
       isPrivate: false,
     } as RoomEntity),
     getAccessibleRoomIds: jest.fn().mockResolvedValue(new Set([10])),
@@ -211,6 +221,9 @@ export function createChatTestContext() {
     if (entity === PinnedChatEntity) {
       return pinnedChatRepository as unknown as EntityRepository<object>;
     }
+    if (entity === UnreadChatMarkEntity) {
+      return unreadChatMarkRepository as unknown as EntityRepository<object>;
+    }
     return messageRepository as unknown as EntityRepository<object>;
   });
 
@@ -234,6 +247,13 @@ export function createChatTestContext() {
     pinnedChatRepository,
     messageRepository,
     usersService,
+    eventEmitter as never,
+  );
+  const chatUnreadMarksService = new ChatUnreadMarksService(
+    unreadChatMarkRepository,
+    messageRepository,
+    usersService,
+    roomsFacade,
     eventEmitter as never,
   );
   const chatPinnedService = new ChatPinnedService(
@@ -280,6 +300,7 @@ export function createChatTestContext() {
     chatDraftsService,
     chatReadsService,
     chatPinnedChatsService,
+    chatUnreadMarksService,
   );
   const service = new ChatService(
     chatMessagesService,
@@ -288,6 +309,7 @@ export function createChatTestContext() {
     chatPinnedService,
     chatDraftsService,
     chatPinnedChatsService,
+    chatUnreadMarksService,
   );
 
   return {
@@ -301,6 +323,7 @@ export function createChatTestContext() {
     pinnedMessageRepository,
     draftRepository,
     pinnedChatRepository,
+    unreadChatMarkRepository,
     usersService,
     roomsFacade,
     secretBoxService,
@@ -315,6 +338,7 @@ export function createChatTestContext() {
     chatReactionsService,
     chatPinnedService,
     chatPinnedChatsService,
+    chatUnreadMarksService,
     chatDraftsService,
   };
 }

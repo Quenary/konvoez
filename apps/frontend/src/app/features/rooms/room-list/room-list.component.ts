@@ -18,6 +18,7 @@ import {
 } from '@taiga-ui/kit';
 import { ERoomType, TVoiceRoomPeerUser } from '@konvoez/shared';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { ListItemComponent } from '@shared/components/list-item/list-item.component';
 import { MessageDraftSlotComponent } from '@shared/components/message-draft-slot/message-draft-slot.component';
 import { PulseIndicatorComponent } from '@shared/components/pulse-indicator/pulse-indicator.component';
@@ -61,6 +62,7 @@ interface IVoiceListRoom extends IVoiceRoomRow {
 export class RoomListComponent {
   protected readonly roomView = inject(RoomViewService);
   protected readonly unreadCountsStore = inject(UnreadCountsStore);
+  protected readonly unreadMarksStore = inject(UnreadMarksStore);
   private readonly roomManageService = inject(RoomManageService);
 
   public readonly type = input.required<ERoomType>();

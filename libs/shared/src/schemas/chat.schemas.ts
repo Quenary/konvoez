@@ -14,6 +14,7 @@ import { apiErrorResponseSchema, type TApiErrorResponse } from '../errors';
 import { mentionSetSchema } from '../mentions';
 import type { IMessageDraft } from './message-draft.schemas';
 import type { IPinnedChatsChanged } from './pinned-chat.schemas';
+import type { IUnreadChatMarksChanged } from './unread-chat-mark.schemas';
 
 const nullableInt = z.number().int().positive().nullish();
 const nullableString = stringSchema.nullish();
@@ -255,6 +256,7 @@ export type TChatEventPayloadMap = {
   [EChatEvent.MESSAGES_READ]: TChatMessagesRead;
   [EChatEvent.DRAFT_UPDATED]: IMessageDraft;
   [EChatEvent.PINNED_CHATS_CHANGED]: IPinnedChatsChanged;
+  [EChatEvent.UNREAD_MARKS_CHANGED]: IUnreadChatMarksChanged;
   [EChatEvent.ERROR]: TChatError;
 };
 

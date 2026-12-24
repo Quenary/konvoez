@@ -16,6 +16,7 @@ import {
   PinnedMessageEntitySchema,
   MessageDraftEntitySchema,
   PinnedChatEntitySchema,
+  UnreadChatMarkEntitySchema,
 } from './features/chat/chat.entity';
 import { InviteEntitySchema } from './features/invites/invites.entity';
 import {
@@ -34,6 +35,7 @@ import { Migration20261125001229_AddUserLastSeenAndLastLogin } from './migration
 import { Migration20261128021457_AddPinnedMessages } from './migrations/Migration20261128021457_AddPinnedMessages';
 import { Migration20261210013000_AddMessageDrafts } from './migrations/Migration20261210013000_AddMessageDrafts';
 import { Migration20261222090000_AddPinnedChats } from './migrations/Migration20261222090000_AddPinnedChats';
+import { Migration20261224123718_AddUnreadChatMarks } from './migrations/Migration20261224123718_AddUnreadChatMarks';
 
 import { RoleEntitySchema } from './features/roles/roles.entity';
 
@@ -74,6 +76,7 @@ export async function createMikroOrmConfig() {
       PinnedMessageEntitySchema,
       MessageDraftEntitySchema,
       PinnedChatEntitySchema,
+      UnreadChatMarkEntitySchema,
     ],
     extensions: [Migrator],
     migrations: {
@@ -89,6 +92,7 @@ export async function createMikroOrmConfig() {
         Migration20261128021457_AddPinnedMessages,
         Migration20261210013000_AddMessageDrafts,
         Migration20261222090000_AddPinnedChats,
+        Migration20261224123718_AddUnreadChatMarks,
       ],
     },
   } satisfies Partial<Options>;
