@@ -64,7 +64,7 @@ The backend is a **modular monolith** in a single process. Organize by feature m
 
 ## Realtime and voice
 
-- Text: `ChatGateway` on `/ws/v1/chat` plus the `ChatService` facade. `ChatLegacyGateway` still accepts `/ws/v1/text`. `ChatRealtimeService` fans events out to both sockets. The facade delegates to `ChatMessagesService`, `ChatReadsService`, `ChatReactionsService`, `ChatPinnedService`, and `ChatDraftsService`. `ChatScopeService` owns chat targeting, and `ChatMessageProjectionService` assembles message DTOs. Voice: `VoiceRoomsGateway` + mediasoup state services. Entity sync: `EntitySyncGateway`. Notification sockets: `NotificationsGateway`.
+- Text: `ChatGateway` on `/ws/v1/chat` plus the `ChatService` facade. `ChatLegacyGateway` still accepts `/ws/v1/text`. `ChatRealtimeService` fans events out to both sockets. The facade delegates to `ChatMessagesService`, `ChatReadsService`, `ChatReactionsService`, `ChatPinnedService`, `ChatPinnedChatsService`, and `ChatDraftsService`. `ChatScopeService` owns chat targeting, and `ChatMessageProjectionService` assembles message DTOs. Voice: `VoiceRoomsGateway` + mediasoup state services. Entity sync: `EntitySyncGateway`. Notification sockets: `NotificationsGateway`.
 - Gateways handle connection lifecycle and fan-out; heavy persistence and encryption stay in services.
 - Keep signaling contracts and event enums in `@konvoez/shared`, so client and server payloads do not diverge.
 - Mediasoup state is process-local runtime state. Do not serialize it or share it across instances.

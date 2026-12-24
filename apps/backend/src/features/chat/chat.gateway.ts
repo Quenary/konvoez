@@ -292,6 +292,16 @@ export class ChatGateway
       .emit(EChatEvent.DRAFT_UPDATED, payload.draft);
   }
 
+  @OnEvent(ChatDomainEvents.PINNED_CHATS_CHANGED)
+  onPinnedChatsChanged(
+    payload: TChatDomainPayloadMap[typeof ChatDomainEvents.PINNED_CHATS_CHANGED],
+  ) {
+    this.logger.debug(`Fan-out pinned chats changed: userId=${payload.userId}`);
+    return this.chatRealtimeService
+      .to(this.chatRealtimeService.userRoom(payload.userId))
+      .emit(EChatEvent.PINNED_CHATS_CHANGED, payload.chatUserIds);
+  }
+
   @OnEvent(UsersDomainEvents.USER_SESSIONS_REVOKED)
   async onUserSessionsRevoked(
     payload: TUsersDomainPayloadMap[typeof UsersDomainEvents.USER_SESSIONS_REVOKED],

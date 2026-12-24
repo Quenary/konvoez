@@ -44,8 +44,16 @@ describe('DirectChatsComponent', () => {
     fullname: 'Me',
   };
 
+  const otherUser: IUserSafe = {
+    ...mockUser,
+    id: 11,
+    username: 'jane_doe',
+    fullname: 'Jane Doe',
+  };
+
   const directChatEntities = signal<IUserSafe[]>([mockUser]);
   const directChatsLoading = signal(false);
+  const pinnedUserIds = signal<number[]>([]);
   const activatedRoute: { firstChild: ActivatedRoute | null } = {
     firstChild: null,
   };
@@ -54,8 +62,15 @@ describe('DirectChatsComponent', () => {
     entities: directChatEntities,
     loading: directChatsLoading,
     loaded: signal(true),
+    pinnedLoaded: signal(true),
+    pinnedUserIds,
+    persistedChatIds: signal<number[]>([mockUser.id]),
     loadDirectChats: vi.fn(),
+    loadPinnedChats: vi.fn(),
     addOrUpdateChat: vi.fn(),
+    pinChat: vi.fn(),
+    unpinChat: vi.fn(),
+    reorderPinnedChats: vi.fn(),
   };
 
   const usersEntityMap = signal<Record<number, IUserSafe>>({
@@ -77,6 +92,9 @@ describe('DirectChatsComponent', () => {
     vi.clearAllMocks();
     directChatEntities.set([mockUser]);
     directChatsLoading.set(false);
+    pinnedUserIds.set([]);
+    mockDirectChatsStore.persistedChatIds.set([mockUser.id]);
+    mockDirectChatsStore.pinnedLoaded.set(true);
     usersEntityMap.set({ [mockUser.id]: mockUser });
     activatedRoute.firstChild = null;
     mockDialogService.open.mockReturnValue(of(mockUser));
@@ -127,6 +145,7 @@ describe('DirectChatsComponent', () => {
 
   it('should load direct chats and users on init', () => {
     expect(mockDirectChatsStore.loadDirectChats).toHaveBeenCalled();
+    expect(mockDirectChatsStore.loadPinnedChats).toHaveBeenCalled();
     expect(mockUsersStore.loadAll).toHaveBeenCalled();
   });
 
@@ -198,6 +217,14 @@ describe('DirectChatsComponent', () => {
     expect(fixture.nativeElement.querySelector('.chats-list')).toBeNull();
   });
 
+  it('hides the chat list until pinned chats have loaded', () => {
+    mockDirectChatsStore.pinnedLoaded.set(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.chats-list')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.empty-state')).toBeNull();
+  });
+
   it('does not add a chat when the new-chat dialog is dismissed', async () => {
     mockDialogService.open.mockReturnValueOnce(of(null));
 
@@ -214,6 +241,87 @@ describe('DirectChatsComponent', () => {
     row?.click();
 
     expect(router.navigate).toHaveBeenCalledWith(['/direct', mockUser.id]);
+  });
+
+  it('renders pinned chats above the chronological list', () => {
+    directChatEntities.set([otherUser, mockUser]);
+    pinnedUserIds.set([mockUser.id]);
+    usersEntityMap.set({
+      [mockUser.id]: mockUser,
+      [otherUser.id]: otherUser,
+    });
+    fixture.detectChanges();
+
+    const sections = fixture.nativeElement.querySelectorAll('.chats-list');
+    expect(sections).toHaveLength(2);
+    expect(sections[0].textContent).toContain('john_doe');
+    expect(sections[0].textContent).not.toContain('jane_doe');
+    expect(sections[1].textContent).toContain('jane_doe');
+    expect(sections[1].textContent).not.toContain('john_doe');
+    expect(fixture.nativeElement.textContent).not.toContain('DIRECT.PINNED');
+    expect(sections[0].querySelector('.pin-icon')).toBeTruthy();
+    expect(sections[1].querySelector('.pin-icon')).toBeNull();
+  });
+
+  it('opens the pin menu for a persisted chat on longtap', () => {
+    component['onDirectChatLongtap'](mockUser);
+
+    expect(component['contextMenuUser']()).toEqual(mockUser);
+  });
+
+  it('does not open a menu for a chat that exists only on this device', () => {
+    mockDirectChatsStore.persistedChatIds.set([]);
+    component['onDirectChatLongtap'](mockUser);
+
+    expect(component['contextMenuUser']()).toBeNull();
+  });
+
+  it('ignores longtap while a pinned chat is being dragged', () => {
+    pinnedUserIds.set([mockUser.id]);
+    component['onPinnedDragStarted']();
+    component['onDirectChatLongtap'](mockUser);
+
+    expect(component['contextMenuUser']()).toBeNull();
+  });
+
+  it('reloads pins instead of sending a partial reorder', () => {
+    directChatEntities.set([mockUser]);
+    pinnedUserIds.set([mockUser.id, otherUser.id]);
+    fixture.detectChanges();
+
+    const container = {};
+    component['onPinnedDropped']({
+      previousContainer: container,
+      container,
+      previousIndex: 0,
+      currentIndex: 1,
+    } as never);
+
+    expect(mockDirectChatsStore.loadPinnedChats).toHaveBeenCalled();
+    expect(mockDirectChatsStore.reorderPinnedChats).not.toHaveBeenCalled();
+  });
+
+  it('reorders pinned chats after a drop in the pinned list', () => {
+    directChatEntities.set([mockUser, otherUser]);
+    pinnedUserIds.set([mockUser.id, otherUser.id]);
+    usersEntityMap.set({
+      [mockUser.id]: mockUser,
+      [otherUser.id]: otherUser,
+    });
+    fixture.detectChanges();
+
+    const container = {};
+    component['onPinnedDropped']({
+      previousContainer: container,
+      container,
+      previousIndex: 0,
+      currentIndex: 1,
+    } as never);
+
+    expect(mockDirectChatsStore.reorderPinnedChats).toHaveBeenCalledWith([
+      otherUser.id,
+      mockUser.id,
+    ]);
   });
 
   it('hides the chat list while a direct chat route is open', async () => {

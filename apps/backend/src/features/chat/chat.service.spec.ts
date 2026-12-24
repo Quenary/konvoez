@@ -45,6 +45,14 @@ describe('ChatService', () => {
       [ctx.chatPinnedService, 'listPinned', [mockUser, { roomId: 1 }]],
       [ctx.chatDraftsService, 'listDrafts', [mockUser]],
       [ctx.chatDraftsService, 'upsertDraft', [mockUser, { content: 'hi' }]],
+      [ctx.chatPinnedChatsService, 'listPinnedChats', [mockUser]],
+      [ctx.chatPinnedChatsService, 'pinChat', [mockUser, { chatUserId: 2 }]],
+      [ctx.chatPinnedChatsService, 'unpinChat', [mockUser, 2]],
+      [
+        ctx.chatPinnedChatsService,
+        'reorderPinnedChats',
+        [mockUser, { chatUserIds: [2, 3] }],
+      ],
     ] as const;
 
     for (const [owner, method, args] of forwarded) {

@@ -62,6 +62,38 @@ export class ChatApiService {
     );
   }
 
+  pinnedChats(): Observable<IUserSafe[]> {
+    return this.httpClient.get<IUserSafe[]>(
+      `${environment.apiPath}/chat/pinned-chats`,
+      {
+        withCredentials: true,
+      },
+    );
+  }
+
+  pinChat(chatUserId: number): Observable<IUserSafe[]> {
+    return this.httpClient.post<IUserSafe[]>(
+      `${environment.apiPath}/chat/pinned-chats`,
+      { chatUserId },
+      { withCredentials: true },
+    );
+  }
+
+  unpinChat(chatUserId: number): Observable<IUserSafe[]> {
+    return this.httpClient.delete<IUserSafe[]>(
+      `${environment.apiPath}/chat/pinned-chats/${chatUserId}`,
+      { withCredentials: true },
+    );
+  }
+
+  reorderPinnedChats(chatUserIds: number[]): Observable<IUserSafe[]> {
+    return this.httpClient.put<IUserSafe[]>(
+      `${environment.apiPath}/chat/pinned-chats/reorder`,
+      { chatUserIds },
+      { withCredentials: true },
+    );
+  }
+
   list(body: IChatListRequest): Observable<IChatListResponse> {
     return this.httpClient
       .post<IChatListResponse>(`${environment.apiPath}/chat/list`, body)

@@ -113,6 +113,9 @@ DIRECT:
   START_CHAT: Начать диалог
   USER_LIST: Список пользователей
   NO_USERS_FOUND: Пользователи не найдены
+  PINNED: Закрепленные
+  PIN: Закрепить
+  UNPIN: Открепить
 CALL:
   START_CALL: Начать звонок
   JOIN_CALL: Присоединиться

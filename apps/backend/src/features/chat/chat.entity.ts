@@ -213,6 +213,28 @@ export class MessageDraftEntity extends MessageDraftEntitySchema.class {}
 
 MessageDraftEntitySchema.setClass(MessageDraftEntity);
 
+export const PinnedChatEntitySchema = defineEntity({
+  name: 'PinnedChatEntity',
+  tableName: 'pinned_chats',
+  uniques: [{ properties: ['user', 'chatUser'] }],
+  indexes: [{ properties: ['user', 'position'] }],
+  properties: {
+    id: p.integer().primary().autoincrement(),
+    user: () =>
+      p.manyToOne(UserEntitySchema).deleteRule('cascade').fieldName('user_id'),
+    chatUser: () =>
+      p
+        .manyToOne(UserEntitySchema)
+        .deleteRule('cascade')
+        .fieldName('chat_user_id'),
+    position: p.integer(),
+  },
+});
+
+export class PinnedChatEntity extends PinnedChatEntitySchema.class {}
+
+PinnedChatEntitySchema.setClass(PinnedChatEntity);
+
 MessageDraftEntitySchema.addHook('beforeCreate', (ev) => {
   assertDraftTarget(ev.entity);
 });

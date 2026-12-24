@@ -11,6 +11,7 @@ import { UsersService } from '../users/users.service';
 import { ChatDraftsService } from './chat-drafts.service';
 import { ChatMessageProjectionService } from './chat-message-projection.service';
 import { ChatMessagesService } from './chat-messages.service';
+import { ChatPinnedChatsService } from './chat-pinned-chats.service';
 import { ChatPinnedService } from './chat-pinned.service';
 import { ChatReactionsService } from './chat-reactions.service';
 import { ChatReadsService } from './chat-reads.service';
@@ -23,6 +24,7 @@ import {
   MessageMentionEntity,
   MessageReadEntity,
   MessageReactionEntity,
+  PinnedChatEntity,
   PinnedMessageEntity,
 } from './chat.entity';
 
@@ -133,6 +135,13 @@ export function createChatTestContext() {
     create: jest.fn().mockImplementation((data) => data),
   } as unknown as jest.Mocked<EntityRepository<MessageDraftEntity>>;
 
+  const pinnedChatRepository = {
+    getEntityManager: jest.fn().mockReturnValue(em),
+    find: jest.fn().mockResolvedValue([]),
+    findOne: jest.fn().mockResolvedValue(null),
+    create: jest.fn().mockImplementation((data) => data),
+  } as unknown as jest.Mocked<EntityRepository<PinnedChatEntity>>;
+
   const usersService = {
     findOne: jest.fn(),
     toSafeDto: jest.fn(),
@@ -199,6 +208,9 @@ export function createChatTestContext() {
     if (entity === MessageDraftEntity) {
       return draftRepository as unknown as EntityRepository<object>;
     }
+    if (entity === PinnedChatEntity) {
+      return pinnedChatRepository as unknown as EntityRepository<object>;
+    }
     return messageRepository as unknown as EntityRepository<object>;
   });
 
@@ -216,6 +228,12 @@ export function createChatTestContext() {
     usersService,
     roomsFacade,
     secretBoxService,
+    eventEmitter as never,
+  );
+  const chatPinnedChatsService = new ChatPinnedChatsService(
+    pinnedChatRepository,
+    messageRepository,
+    usersService,
     eventEmitter as never,
   );
   const chatPinnedService = new ChatPinnedService(
@@ -261,6 +279,7 @@ export function createChatTestContext() {
     chatMessageProjectionService,
     chatDraftsService,
     chatReadsService,
+    chatPinnedChatsService,
   );
   const service = new ChatService(
     chatMessagesService,
@@ -268,6 +287,7 @@ export function createChatTestContext() {
     chatReactionsService,
     chatPinnedService,
     chatDraftsService,
+    chatPinnedChatsService,
   );
 
   return {
@@ -280,6 +300,7 @@ export function createChatTestContext() {
     messageMentionRepository,
     pinnedMessageRepository,
     draftRepository,
+    pinnedChatRepository,
     usersService,
     roomsFacade,
     secretBoxService,
@@ -293,6 +314,7 @@ export function createChatTestContext() {
     chatReadsService,
     chatReactionsService,
     chatPinnedService,
+    chatPinnedChatsService,
     chatDraftsService,
   };
 }

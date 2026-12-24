@@ -10,4 +10,10 @@
       background: var(--tui-status-positive);
     }
   }
+
+  .pin-icon {
+    flex-shrink: 0;
+    font-size: 1rem;
+    color: var(--tui-text-secondary);
+  }
 }

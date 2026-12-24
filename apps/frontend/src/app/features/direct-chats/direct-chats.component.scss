@@ -8,10 +8,15 @@
   min-block-size: 0;
 }
 
+.chats-stack,
 .chats-list {
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.25;
 }
 
 .empty-state {

@@ -21,6 +21,7 @@ jest.mock('@mikro-orm/core', () => {
 
 import { AppException } from '@shared/errors/app.exception';
 import { ChatMessagesService } from './chat-messages.service';
+import { ChatPinnedChatsService } from './chat-pinned-chats.service';
 import {
   MessageEntity,
   MessageMentionEntity,
@@ -75,10 +76,12 @@ describe('ChatMessagesService', () => {
     claimForMessage: jest.Mock;
   };
   let settingsService: { getValue: jest.Mock };
+  let chatPinnedChatsService: ChatPinnedChatsService;
 
   beforeEach(() => {
     const ctx = createChatTestContext();
     service = ctx.chatMessagesService;
+    chatPinnedChatsService = ctx.chatPinnedChatsService;
     messageRepository = ctx.messageRepository;
     messageReadRepository = ctx.messageReadRepository;
     messageReactionRepository = ctx.messageReactionRepository;
@@ -1845,6 +1848,25 @@ describe('ChatMessagesService', () => {
         ChatDomainEvents.MESSAGE_DELETED,
         expect.objectContaining({ id: msgId }),
       );
+    });
+
+    it('drops direct-chat pins after the last message is deleted', async () => {
+      const msgId = v7();
+      const existing = {
+        id: parse(msgId),
+        sender: { id: mockUser.id, username: mockUser.username },
+        recipient: { id: 2 },
+        room: null,
+      } as unknown as MessageEntity;
+      const dropPins = jest
+        .spyOn(chatPinnedChatsService, 'dropPinsForEmptyDirectChat')
+        .mockResolvedValue(undefined);
+
+      messageRepository.findOne.mockResolvedValue(existing);
+
+      await service.delete(mockUser, msgId);
+
+      expect(dropPins).toHaveBeenCalledWith(mockUser.id, 2);
     });
 
     it('should collect recipientUserIds for DM recipient, replyTo sender, and mentions on delete', async () => {
