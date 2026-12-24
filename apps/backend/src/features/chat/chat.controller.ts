@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
   Put,
@@ -33,6 +34,8 @@ import {
   ToggleReactionDto,
   ReactionGroupDto,
   UnpinAllDto,
+  PinChatDto,
+  PinnedChatsReorderDto,
 } from './chat.dto';
 
 // TODO: remove 'text-rooms' in the next release, when installed PWAs call /api/v1/chat.
@@ -52,6 +55,57 @@ export class ChatController {
     @Author() author: GetUserSafeDto,
   ): Promise<GetUserSafeDto[]> {
     return await this.chatService.getDirectChats(author);
+  }
+
+  @Get('pinned-chats')
+  @ApiOkResponse({
+    type: GetUserSafeDto,
+    isArray: true,
+    description: 'Get pinned direct chats ordered by the user position',
+  })
+  async getPinnedChats(
+    @Author() author: GetUserSafeDto,
+  ): Promise<GetUserSafeDto[]> {
+    return await this.chatService.listPinnedChats(author);
+  }
+
+  @Post('pinned-chats')
+  @ApiOkResponse({
+    type: GetUserSafeDto,
+    isArray: true,
+    description: 'Pin a direct chat and return the updated list',
+  })
+  async pinChat(
+    @Author() author: GetUserSafeDto,
+    @Body() dto: PinChatDto,
+  ): Promise<GetUserSafeDto[]> {
+    return await this.chatService.pinChat(author, dto);
+  }
+
+  @Delete('pinned-chats/:chatUserId')
+  @ApiOkResponse({
+    type: GetUserSafeDto,
+    isArray: true,
+    description: 'Unpin a direct chat and return the updated list',
+  })
+  async unpinChat(
+    @Author() author: GetUserSafeDto,
+    @Param('chatUserId', ParseIntPipe) chatUserId: number,
+  ): Promise<GetUserSafeDto[]> {
+    return await this.chatService.unpinChat(author, chatUserId);
+  }
+
+  @Put('pinned-chats/reorder')
+  @ApiOkResponse({
+    type: GetUserSafeDto,
+    isArray: true,
+    description: 'Reorder pinned direct chats and return the updated list',
+  })
+  async reorderPinnedChats(
+    @Author() author: GetUserSafeDto,
+    @Body() dto: PinnedChatsReorderDto,
+  ): Promise<GetUserSafeDto[]> {
+    return await this.chatService.reorderPinnedChats(author, dto);
   }
 
   @Get('unread-counts')

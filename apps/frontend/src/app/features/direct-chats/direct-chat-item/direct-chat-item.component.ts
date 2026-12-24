@@ -9,6 +9,7 @@ import {
 import { Store } from '@ngrx/store';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { TranslatePipe } from '@ngx-translate/core';
+import { TuiIcon } from '@taiga-ui/core';
 import {
   TuiAutoColorPipe,
   TuiAvatar,
@@ -31,6 +32,7 @@ import { icons } from '@constants';
     ListItemComponent,
     MessageDraftSlotComponent,
     TuiAvatar,
+    TuiIcon,
     TranslatePipe,
     UserAvatarComponent,
     TuiAutoColorPipe,
@@ -49,6 +51,7 @@ export class DirectChatItemComponent {
 
   protected readonly icons = icons;
   readonly user = input.required<IUserSafe>();
+  readonly pinned = input(false);
   readonly selected = output<IUserSafe>();
 
   protected readonly isSelf = computed(() => {

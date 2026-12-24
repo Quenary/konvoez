@@ -93,6 +93,7 @@ export enum EChatEvent {
   UNREAD_COUNTS_CHANGED = 'unread-counts-changed',
   MESSAGES_READ = 'messages-read',
   DRAFT_UPDATED = 'draft-updated',
+  PINNED_CHATS_CHANGED = 'pinned-chats-changed',
   ERROR = 'error',
 }
 

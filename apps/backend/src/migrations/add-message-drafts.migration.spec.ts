@@ -49,7 +49,9 @@ describe('Migration20261210013000_AddMessageDrafts', () => {
     await orm.migrator.up({
       to: 'Migration20261128021457_AddPinnedMessages',
     });
-    await orm.migrator.up();
+    await orm.migrator.up({
+      to: 'Migration20261210013000_AddMessageDrafts',
+    });
 
     const conn = orm.em.getConnection() as unknown as {
       getNativeClient: () => Promise<{
@@ -72,7 +74,9 @@ describe('Migration20261210013000_AddMessageDrafts', () => {
       'updated_at',
     ]);
 
-    await orm.migrator.down();
+    await orm.migrator.down({
+      migrations: ['Migration20261210013000_AddMessageDrafts'],
+    });
     const tables = db
       .prepare(
         "select name from sqlite_master where type = 'table' and name = 'message_drafts'",

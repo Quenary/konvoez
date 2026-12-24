@@ -162,6 +162,48 @@ describe('DirectChatItemComponent', () => {
     expect(el.querySelector('.online-badge')).toBeNull();
   });
 
+  it('does not render a pin icon by default', async () => {
+    fixture.componentRef.setInput('user', otherUser);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('.pin-icon')).toBeNull();
+  });
+
+  it('shows a pin icon between the draft and the chevron', async () => {
+    drafts.set({
+      'dm:2': {
+        id: 'dm:2',
+        content: '<p>dm draft</p>',
+        updatedAt: new Date(),
+      },
+    });
+    fixture.componentRef.setInput('user', otherUser);
+    fixture.componentRef.setInput('pinned', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const draft = el.querySelector('.draft-icon');
+    const pin = el.querySelector('.pin-icon');
+    const chevron = [...el.querySelectorAll('tui-icon')].find((icon) =>
+      (icon.getAttribute('style') ?? '').includes('chevron-right'),
+    );
+    expect(pin?.getAttribute('aria-label')).toBe('DIRECT.PINNED');
+    expect(draft).toBeTruthy();
+    expect(pin).toBeTruthy();
+    expect(chevron).toBeTruthy();
+    if (!draft || !pin || !chevron) {
+      return;
+    }
+    expect(
+      draft.compareDocumentPosition(pin) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      pin.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('shows a draft icon to the left of the chevron', async () => {
     drafts.set({
       'dm:2': {

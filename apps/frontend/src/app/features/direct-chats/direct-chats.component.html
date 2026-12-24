@@ -23,16 +23,48 @@
       </aside>
     </header>
 
-    @let directChats = chats();
-    @if (directChats.length > 0) {
-      <div class="chats-list">
-        @for (user of directChats; track user.id) {
-          <app-direct-chat-item
-            [user]="user"
-            (selected)="openChat($event)" />
+    @let pinned = pinnedChats();
+    @let regular = regularChats();
+    @let menuIds = menuChatIds();
+    @if (listReady() && (pinned.length > 0 || regular.length > 0)) {
+      <div class="chats-stack">
+        @if (pinned.length > 0) {
+          <div
+            class="chats-list"
+            cdkDropList
+            (cdkDropListDropped)="onPinnedDropped($event)">
+            @for (user of pinned; track user.id) {
+              <app-direct-chat-item
+                cdkDrag
+                [cdkDragData]="user"
+                [cdkDragStartDelay]="dragStartDelay"
+                [tuiDropdown]="menuIds[user.id] ? directChatContextMenu : null"
+                tuiDropdownContext
+                [tuiDropdownSided]="true"
+                (cdkDragStarted)="onPinnedDragStarted()"
+                (cdkDragEnded)="onPinnedDragEnded()"
+                (longtap)="onDirectChatLongtap(user)"
+                [user]="user"
+                [pinned]="true"
+                (selected)="onDirectChatClick($event)" />
+            }
+          </div>
+        }
+        @if (regular.length > 0) {
+          <div class="chats-list">
+            @for (user of regular; track user.id) {
+              <app-direct-chat-item
+                [tuiDropdown]="menuIds[user.id] ? directChatContextMenu : null"
+                tuiDropdownContext
+                [tuiDropdownSided]="true"
+                (longtap)="onDirectChatLongtap(user)"
+                [user]="user"
+                (selected)="onDirectChatClick($event)" />
+            }
+          </div>
         }
       </div>
-    } @else if (!directChatsStore.loading()) {
+    } @else if (listReady()) {
       <div class="empty-state">
         <div class="empty-state-icon-wrapper">
           <tui-icon
@@ -54,6 +86,16 @@
         </button>
       </div>
     }
+
+    <ng-template
+      #directChatContextMenu
+      let-close>
+      @if (contextMenuUser(); as user) {
+        <app-direct-chat-context-menu
+          [user]="user"
+          (closeMenu)="close()" />
+      }
+    </ng-template>
   </app-route-page>
 }
 <router-outlet />

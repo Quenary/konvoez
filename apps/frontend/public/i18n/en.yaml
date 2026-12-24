@@ -107,6 +107,9 @@ DIRECT:
   START_CHAT: Start conversation
   USER_LIST: User list
   NO_USERS_FOUND: No users found
+  PINNED: Pinned
+  PIN: Pin
+  UNPIN: Unpin
 CALL:
   START_CALL: Start call
   JOIN_CALL: Join call

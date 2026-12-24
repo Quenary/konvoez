@@ -49,4 +49,11 @@
   <app-message-draft-slot
     listItemTrailing
     [recipientId]="_user.id" />
+  @if (pinned()) {
+    <tui-icon
+      listItemTrailing
+      class="pin-icon"
+      [icon]="icons.pin"
+      [attr.aria-label]="'DIRECT.PINNED' | translate" />
+  }
 </app-list-item>

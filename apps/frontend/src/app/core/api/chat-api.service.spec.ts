@@ -157,4 +157,46 @@ describe('ChatApiService', () => {
       { withCredentials: true },
     );
   });
+
+  it('calls pinned chat endpoints with credentials', async () => {
+    const get = vi.fn().mockReturnValue(of([]));
+    const post = vi.fn().mockReturnValue(of([]));
+    const put = vi.fn().mockReturnValue(of([]));
+    const del = vi.fn().mockReturnValue(of([]));
+
+    TestBed.configureTestingModule({
+      providers: [
+        ChatApiService,
+        {
+          provide: HttpClient,
+          useValue: { get, post, put, delete: del },
+        },
+      ],
+    });
+
+    const api = TestBed.inject(ChatApiService);
+    await firstValueFrom(api.pinnedChats());
+    await firstValueFrom(api.pinChat(4));
+    await firstValueFrom(api.unpinChat(4));
+    await firstValueFrom(api.reorderPinnedChats([4, 5]));
+
+    expect(get).toHaveBeenCalledWith(
+      expect.stringContaining('/chat/pinned-chats'),
+      { withCredentials: true },
+    );
+    expect(post).toHaveBeenCalledWith(
+      expect.stringContaining('/chat/pinned-chats'),
+      { chatUserId: 4 },
+      { withCredentials: true },
+    );
+    expect(del).toHaveBeenCalledWith(
+      expect.stringContaining('/chat/pinned-chats/4'),
+      { withCredentials: true },
+    );
+    expect(put).toHaveBeenCalledWith(
+      expect.stringContaining('/chat/pinned-chats/reorder'),
+      { chatUserIds: [4, 5] },
+      { withCredentials: true },
+    );
+  });
 });

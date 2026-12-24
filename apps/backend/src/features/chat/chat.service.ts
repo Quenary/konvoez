@@ -8,6 +8,7 @@ import {
 import { GetUserSafeDto } from '../users/users.dto';
 import { ChatDraftsService } from './chat-drafts.service';
 import { ChatMessagesService } from './chat-messages.service';
+import { ChatPinnedChatsService } from './chat-pinned-chats.service';
 import { ChatPinnedService } from './chat-pinned.service';
 import { ChatReactionsService } from './chat-reactions.service';
 import { ChatReadsService } from './chat-reads.service';
@@ -20,6 +21,8 @@ import {
   PinMessageResponseDto,
   PinnedMessageListRequestDto,
   PinnedMessageListResponseDto,
+  PinChatDto,
+  PinnedChatsReorderDto,
   ReadAllDto,
   UnpinAllDto,
   UpsertMessageDraftDto,
@@ -33,6 +36,7 @@ export class ChatService {
     private readonly chatReactionsService: ChatReactionsService,
     private readonly chatPinnedService: ChatPinnedService,
     private readonly chatDraftsService: ChatDraftsService,
+    private readonly chatPinnedChatsService: ChatPinnedChatsService,
   ) {}
 
   getUnreadCounts(user: GetUserSafeDto): Promise<IChatUnreadCounts> {
@@ -120,5 +124,27 @@ export class ChatService {
     dto: UpsertMessageDraftDto,
   ): Promise<IMessageDraft> {
     return this.chatDraftsService.upsertDraft(user, dto);
+  }
+
+  listPinnedChats(user: GetUserSafeDto): Promise<GetUserSafeDto[]> {
+    return this.chatPinnedChatsService.listPinnedChats(user);
+  }
+
+  pinChat(user: GetUserSafeDto, dto: PinChatDto): Promise<GetUserSafeDto[]> {
+    return this.chatPinnedChatsService.pinChat(user, dto);
+  }
+
+  unpinChat(
+    user: GetUserSafeDto,
+    chatUserId: number,
+  ): Promise<GetUserSafeDto[]> {
+    return this.chatPinnedChatsService.unpinChat(user, chatUserId);
+  }
+
+  reorderPinnedChats(
+    user: GetUserSafeDto,
+    dto: PinnedChatsReorderDto,
+  ): Promise<GetUserSafeDto[]> {
+    return this.chatPinnedChatsService.reorderPinnedChats(user, dto);
   }
 }
