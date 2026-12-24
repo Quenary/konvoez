@@ -7,6 +7,15 @@
       (click)="onOpenDetails()">
       {{ 'ROOMS.DETAILS' | translate }}
     </button>
+    @if (canMarkUnread()) {
+      <button
+        tuiOption
+        [iconEnd]="icons['message-circle']"
+        type="button"
+        (click)="onMarkUnread()">
+        {{ 'ROOMS.MARK_UNREAD' | translate }}
+      </button>
+    }
     @if (canManage()) {
       <hr />
       <button

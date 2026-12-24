@@ -57,6 +57,7 @@ import {
 import { ChatApiService } from '@core/api/chat-api.service';
 import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { OutgoingMessagesStore } from '@core/chat/outgoing/outgoing-messages.store';
 import {
   ILocalFile,
@@ -269,6 +270,7 @@ export const ChatStore = signalStore(
       tuiNotificationsService = inject(TuiNotificationService),
       messageReadQueueService = inject(MessageReadQueueService),
       unreadCountsStore = inject(UnreadCountsStore),
+      unreadMarksStore = inject(UnreadMarksStore),
       outgoingStore = inject(OutgoingMessagesStore),
       ngrxStore = inject(Store),
       errorNotificationService = inject(ErrorNotificationService),
@@ -676,6 +678,10 @@ export const ChatStore = signalStore(
           const { roomId, recipientId } = chatTargetToApiIds(target);
           messageReadQueueService.reset();
           unreadCountsStore.setActiveChat({ roomId, recipientId });
+          unreadMarksStore.unmark({
+            roomId,
+            recipientId,
+          });
           patchState(store, removeAllEntities(), {
             target,
             editableMessageId: null,

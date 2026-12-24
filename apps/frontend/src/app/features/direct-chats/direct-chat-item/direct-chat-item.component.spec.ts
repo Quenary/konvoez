@@ -7,6 +7,7 @@ import { provideStore } from '@ngrx/store';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { DirectChatItemComponent } from './direct-chat-item.component';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { RolesStore } from '@core/stores/roles.store';
 import { UsersStore } from '@core/stores/users.store';
 import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
@@ -46,6 +47,7 @@ describe('DirectChatItemComponent', () => {
   const mockUnreadCountsStore = {
     directUnreadCount: vi.fn((userId: number) => (userId === 2 ? 5 : 3)),
   };
+  const isDirectMarked = vi.fn().mockReturnValue(false);
 
   const onlineMap = signal<Record<number, boolean>>({});
   const drafts = signal<
@@ -60,6 +62,7 @@ describe('DirectChatItemComponent', () => {
     vi.clearAllMocks();
     onlineMap.set({});
     drafts.set({});
+    isDirectMarked.mockReturnValue(false);
     // Other specs override this selector through MockStore. With Vitest
     // isolation disabled, that result survives until resetSelectors().
     selectCurrentUser.release();
@@ -80,6 +83,10 @@ describe('DirectChatItemComponent', () => {
           },
         },
         { provide: UnreadCountsStore, useValue: mockUnreadCountsStore },
+        {
+          provide: UnreadMarksStore,
+          useValue: { isDirectMarked },
+        },
         { provide: RolesStore, useValue: { rolesById: signal({}) } },
         { provide: UsersStore, useValue: mockUsersStore },
         { provide: MessageDraftsStore, useValue: { entityMap: drafts } },
@@ -105,6 +112,18 @@ describe('DirectChatItemComponent', () => {
       el.querySelector('tui-badge-notification')?.textContent?.trim(),
     ).toBe('5');
     expect(el.querySelector(`[tuiAvatar="${icons.bookmark}"]`)).toBeNull();
+  });
+
+  it('shows a numberless badge when Saved Messages is marked unread', async () => {
+    isDirectMarked.mockReturnValue(true);
+    fixture.componentRef.setInput('user', currentUser);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const badge = fixture.nativeElement.querySelector('tui-badge-notification');
+    expect(badge).toBeTruthy();
+    expect(badge?.textContent?.trim()).toBe('');
+    expect(badge?.getAttribute('aria-label')).toBe('DIRECT.MARKED_UNREAD');
   });
 
   it('renders Saved Messages item with bookmark icon and no unread badge when user is self', async () => {

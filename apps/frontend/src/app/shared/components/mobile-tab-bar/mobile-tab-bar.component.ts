@@ -15,6 +15,9 @@ import { filter, map } from 'rxjs/operators';
 import { TranslatePipe } from '@ngx-translate/core';
 import { TuiTabBar } from '@taiga-ui/addon-mobile';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
+import { markedNavExtra } from '@core/chat/unread-nav-extra';
+import { RoomsStore } from '@core/stores/rooms.store';
 import { VoiceSessionStore } from '@core/voice/voice-session.store';
 import { DirectCallService } from '@core/services/direct-call.service';
 import { CallControlsBarComponent } from '@shared/call-controls/call-controls-bar/call-controls-bar.component';
@@ -38,6 +41,8 @@ export class MobileTabBarComponent {
   private readonly voiceSessionStore = inject(VoiceSessionStore);
   private readonly directCallService = inject(DirectCallService);
   protected readonly unreadCountsStore = inject(UnreadCountsStore);
+  protected readonly unreadMarksStore = inject(UnreadMarksStore);
+  private readonly roomsStore = inject(RoomsStore);
 
   protected readonly icons = icons;
   protected readonly routerLinkActiveOptions = { exact: false };
@@ -55,14 +60,30 @@ export class MobileTabBarComponent {
     return active && !url.includes('/voice-room/');
   });
 
-  protected readonly directUnreadCount = this.unreadCountsStore.directTotal;
+  protected readonly directUnreadCount = computed(() => {
+    return (
+      this.unreadCountsStore.directTotal() +
+      markedNavExtra(
+        this.unreadMarksStore.markedDirectIds(),
+        this.unreadCountsStore.direct(),
+      )
+    );
+  });
 
-  protected readonly chatRoomsUnreadCount = computed(() =>
-    Object.values(this.unreadCountsStore.rooms()).reduce(
-      (sum, count) => sum + count,
-      0,
-    ),
-  );
+  protected readonly chatRoomsUnreadCount = computed(() => {
+    const counts = this.unreadCountsStore.rooms();
+    const visibleRoomIds = new Set(
+      this.roomsStore.chatRooms().map((room) => room.id),
+    );
+    return (
+      Object.values(counts).reduce((sum, count) => sum + count, 0) +
+      markedNavExtra(
+        this.unreadMarksStore.markedRoomIds(),
+        counts,
+        visibleRoomIds,
+      )
+    );
+  });
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(

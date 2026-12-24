@@ -9,6 +9,7 @@ import { TuiResponsiveDialogService } from '@taiga-ui/addon-mobile';
 import { DirectChatsComponent } from './direct-chats.component';
 import { DirectChatsStore } from './direct-chats.store';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { UsersStore } from '@core/stores/users.store';
 import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
 import { IUserSafe } from '@konvoez/shared';
@@ -126,6 +127,10 @@ describe('DirectChatsComponent', () => {
             directUnreadCount: vi.fn().mockReturnValue(0),
             directTotal: vi.fn().mockReturnValue(0),
           },
+        },
+        {
+          provide: UnreadMarksStore,
+          useValue: { isDirectMarked: vi.fn().mockReturnValue(false) },
         },
       ],
     }).compileComponents();

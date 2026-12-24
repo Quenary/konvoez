@@ -19,6 +19,7 @@ import { WA_IS_TOUCH } from '@ng-web-apis/platform';
 import type { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { AudioActivityService } from '@core/services/audio-activity.service';
 import { DirectCallService } from '@core/services/direct-call.service';
 import { VoiceSessionService } from '@core/services/voice-session.service';
@@ -113,6 +114,10 @@ describe('RoomAsideListComponent', () => {
     Record<string, { id: string; content: string; updatedAt: Date }>
   >({});
   const roomUnreadCount = vi.fn().mockReturnValue(0);
+  const markedRoomIds = signal(new Set<number>());
+  const directTotal = signal(0);
+  const directCounts = signal<Record<number, number>>({});
+  const markedDirectIds = signal(new Set<number>());
   const entityMap = signal<Record<number, IUserSafe>>({
     [me.id]: me,
     [bob.id]: bob,
@@ -163,6 +168,10 @@ describe('RoomAsideListComponent', () => {
     roomMentions.set({});
     drafts.set({});
     roomUnreadCount.mockReturnValue(0);
+    markedRoomIds.set(new Set());
+    directTotal.set(0);
+    directCounts.set({});
+    markedDirectIds.set(new Set());
 
     await TestBed.configureTestingModule({
       imports: [RoomAsideListComponent],
@@ -207,9 +216,17 @@ describe('RoomAsideListComponent', () => {
         {
           provide: UnreadCountsStore,
           useValue: {
-            directTotal: vi.fn().mockReturnValue(0),
+            directTotal,
+            direct: directCounts,
             roomUnreadCount,
             roomMentions,
+          },
+        },
+        {
+          provide: UnreadMarksStore,
+          useValue: {
+            markedRoomIds,
+            markedDirectIds,
           },
         },
         {
@@ -394,6 +411,35 @@ describe('RoomAsideListComponent', () => {
     const roomItem = fixture.nativeElement.querySelector('.room-item');
     const badges = roomItem.querySelectorAll('tui-badge-notification');
     expect(badges.length).toBe(0);
+  });
+
+  it('adds a marked direct chat to the Direct badge before the list loads', () => {
+    markedDirectIds.set(new Set([4]));
+    fixture.detectChanges();
+
+    expect(component['directNavTotal']()).toBe(1);
+  });
+
+  it('does not add a marked direct chat that already has unread messages', () => {
+    directTotal.set(2);
+    directCounts.set({ 4: 2 });
+    markedDirectIds.set(new Set([4]));
+    fixture.detectChanges();
+
+    expect(component['directNavTotal']()).toBe(2);
+  });
+
+  it('renders a numberless badge when a text room is marked unread', () => {
+    roomUnreadCount.mockReturnValue(0);
+    roomMentions.set({});
+    markedRoomIds.set(new Set([10]));
+    fixture.detectChanges();
+
+    const roomItem = fixture.nativeElement.querySelector('.room-item');
+    const badges = roomItem.querySelectorAll('tui-badge-notification');
+    expect(badges.length).toBe(1);
+    expect(badges[0].textContent.trim()).toBe('');
+    expect(badges[0].getAttribute('aria-label')).toBe('ROOMS.MARKED_UNREAD');
   });
 
   it('exposes voice rooms with peers', () => {

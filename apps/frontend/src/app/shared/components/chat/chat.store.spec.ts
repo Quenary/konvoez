@@ -9,6 +9,7 @@ import { ChatApiService } from '@core/api/chat-api.service';
 import { AttachmentsApiService } from '@core/chat/outgoing/attachments-api.service';
 import { MessageReadQueueService } from '@core/chat/message-read-queue.service';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { ChatStore, EDGE_PAGE_RETRY_MS, EMessageStatus } from './chat.store';
 import { PinnedChatStore } from './pinned-chat.store';
 import { OutgoingMessagesStore } from '@core/chat/outgoing/outgoing-messages.store';
@@ -79,6 +80,9 @@ describe('ChatStore', () => {
     clearActiveChat: ReturnType<typeof vi.fn>;
     load: ReturnType<typeof vi.fn>;
     applyCounts: ReturnType<typeof vi.fn>;
+  };
+  let unreadMarksStore: {
+    unmark: ReturnType<typeof vi.fn>;
   };
   let messageReadQueueService: {
     reset: ReturnType<typeof vi.fn>;
@@ -192,6 +196,9 @@ describe('ChatStore', () => {
       load: vi.fn(),
       applyCounts: vi.fn(),
     };
+    unreadMarksStore = {
+      unmark: vi.fn(),
+    };
     messageReadQueueService = {
       reset: vi.fn(),
       enqueue: vi.fn(),
@@ -211,6 +218,7 @@ describe('ChatStore', () => {
         { provide: ChatSocketToken, useValue: mockSocket },
         { provide: TuiNotificationService, useValue: mockNotifications },
         { provide: UnreadCountsStore, useValue: unreadCountsStore },
+        { provide: UnreadMarksStore, useValue: unreadMarksStore },
         { provide: MessageReadQueueService, useValue: messageReadQueueService },
       ],
     });
@@ -263,6 +271,10 @@ describe('ChatStore', () => {
     expect(store.newestId()).toBe('msg-2');
     expect(store.oldestId()).toBe('msg-1');
     expect(unreadCountsStore.setActiveChat).toHaveBeenCalledWith({
+      roomId: 10,
+      recipientId: null,
+    });
+    expect(unreadMarksStore.unmark).toHaveBeenCalledWith({
       roomId: 10,
       recipientId: null,
     });
@@ -1041,6 +1053,7 @@ describe('ChatStore', () => {
       store.join({ kind: 'room', id: 10 });
       apiService.list.mockClear();
       mockSocket.emit.mockClear();
+      unreadMarksStore.unmark.mockClear();
       const missed = {
         ...message1,
         id: 'msg-3',
@@ -1060,6 +1073,7 @@ describe('ChatStore', () => {
       );
       expect(store.hasMoreAfter()).toBe(false);
       expect(store.newestId()).toBe('msg-3');
+      expect(unreadMarksStore.unmark).not.toHaveBeenCalled();
     });
 
     it('only rejoins when the view is scrolled into history', () => {

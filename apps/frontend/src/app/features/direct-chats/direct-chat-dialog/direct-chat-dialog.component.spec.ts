@@ -8,6 +8,7 @@ import { provideStore } from '@ngrx/store';
 import { DirectChatDialogComponent } from './direct-chat-dialog.component';
 import { UsersStore } from '@core/stores/users.store';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
 import { IUserSafe } from '@konvoez/shared';
 
@@ -87,6 +88,10 @@ describe('DirectChatDialogComponent', () => {
             directUnreadCount: vi.fn().mockReturnValue(0),
             directTotal: vi.fn().mockReturnValue(0),
           },
+        },
+        {
+          provide: UnreadMarksStore,
+          useValue: { isDirectMarked: vi.fn().mockReturnValue(false) },
         },
         {
           provide: MessageDraftsStore,

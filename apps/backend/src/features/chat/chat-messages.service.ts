@@ -30,6 +30,7 @@ import { RoomsFacade } from '../rooms/rooms.facade';
 import { ChatDraftsService } from './chat-drafts.service';
 import { ChatMessageProjectionService } from './chat-message-projection.service';
 import { ChatPinnedChatsService } from './chat-pinned-chats.service';
+import { ChatUnreadMarksService } from './chat-unread-marks.service';
 import { ChatReadsService } from './chat-reads.service';
 import { ChatScopeService } from './chat-scope.service';
 import { MentionsService } from './mentions.service';
@@ -72,6 +73,7 @@ export class ChatMessagesService {
     private readonly chatDraftsService: ChatDraftsService,
     private readonly chatReadsService: ChatReadsService,
     private readonly chatPinnedChatsService: ChatPinnedChatsService,
+    private readonly chatUnreadMarksService: ChatUnreadMarksService,
   ) {}
 
   async getDirectChats(user: GetUserSafeDto): Promise<GetUserSafeDto[]> {
@@ -651,6 +653,11 @@ export class ChatMessagesService {
     }
 
     await this.chatDraftsService.deleteAuthorDraft(user.id, dto);
+    await this.chatUnreadMarksService.clearMarksForNewMessage({
+      roomId: messageDto.roomId ?? null,
+      senderId: messageDto.senderId,
+      recipientId: messageDto.recipientId ?? null,
+    });
     return messageDto;
   }
 
@@ -940,6 +947,10 @@ export class ChatMessagesService {
 
     if (!message.room && message.recipient) {
       await this.chatPinnedChatsService.dropPinsForEmptyDirectChat(
+        senderId,
+        message.recipient.id,
+      );
+      await this.chatUnreadMarksService.dropMarksForEmptyDirectChat(
         senderId,
         message.recipient.id,
       );

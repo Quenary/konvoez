@@ -35,6 +35,8 @@ import {
 } from '@konvoez/shared';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
+import { markedNavExtra } from '@core/chat/unread-nav-extra';
 import { DirectCallService } from '@core/services/direct-call.service';
 import { VoiceSessionService } from '@core/services/voice-session.service';
 import { ErrorNotificationService } from '@core/services/error-notification.service';
@@ -99,6 +101,7 @@ export interface IRoomWithPeers extends IVoiceRoomRow {
 export class RoomAsideListComponent {
   protected readonly roomView = inject(RoomViewService);
   protected readonly unreadCountsStore = inject(UnreadCountsStore);
+  protected readonly unreadMarksStore = inject(UnreadMarksStore);
   private readonly usersStore = inject(UsersStore);
   private readonly directCallService = inject(DirectCallService);
   private readonly router = inject(Router);
@@ -120,6 +123,16 @@ export class RoomAsideListComponent {
     roomId: number;
   } | null>(null);
   protected readonly dropTargetRoomId = signal<number | null>(null);
+
+  protected readonly directNavTotal = computed(() => {
+    return (
+      this.unreadCountsStore.directTotal() +
+      markedNavExtra(
+        this.unreadMarksStore.markedDirectIds(),
+        this.unreadCountsStore.direct(),
+      )
+    );
+  });
 
   protected readonly hangingCallPeer = computed(() => {
     const userId = this.directCallService.hangingCallUserId();

@@ -199,4 +199,39 @@ describe('ChatApiService', () => {
       { withCredentials: true },
     );
   });
+
+  it('calls unread mark endpoints with credentials', async () => {
+    const get = vi.fn().mockReturnValue(of([]));
+    const post = vi.fn().mockReturnValue(of([{ recipientId: 4 }]));
+    const del = vi.fn().mockReturnValue(of([]));
+
+    TestBed.configureTestingModule({
+      providers: [
+        ChatApiService,
+        {
+          provide: HttpClient,
+          useValue: { get, post, delete: del },
+        },
+      ],
+    });
+
+    const api = TestBed.inject(ChatApiService);
+    await firstValueFrom(api.getUnreadMarks());
+    await firstValueFrom(api.markUnread({ recipientId: 4 }));
+    await firstValueFrom(api.unmarkUnread({ recipientId: 4 }));
+
+    expect(get).toHaveBeenCalledWith(
+      expect.stringContaining('/chat/unread-marks'),
+      { withCredentials: true },
+    );
+    expect(post).toHaveBeenCalledWith(
+      expect.stringContaining('/chat/unread-marks'),
+      { recipientId: 4 },
+      { withCredentials: true },
+    );
+    expect(del).toHaveBeenCalledWith(
+      expect.stringContaining('/chat/unread-marks'),
+      { body: { recipientId: 4 }, withCredentials: true },
+    );
+  });
 });

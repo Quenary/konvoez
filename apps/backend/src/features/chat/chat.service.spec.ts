@@ -53,6 +53,9 @@ describe('ChatService', () => {
         'reorderPinnedChats',
         [mockUser, { chatUserIds: [2, 3] }],
       ],
+      [ctx.chatUnreadMarksService, 'listUnreadMarks', [mockUser]],
+      [ctx.chatUnreadMarksService, 'markUnread', [mockUser, { roomId: 1 }]],
+      [ctx.chatUnreadMarksService, 'unmarkUnread', [mockUser, { roomId: 1 }]],
     ] as const;
 
     for (const [owner, method, args] of forwarded) {

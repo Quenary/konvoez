@@ -11,6 +11,7 @@ import { ChatComponent } from '@shared/components/chat/chat.component';
 import { VoiceRoomShellComponent } from '@shared/components/voice-room/voice-room-shell/voice-room-shell.component';
 import { DirectComponent } from './direct.component';
 import { DirectStore } from './direct.store';
+import { DirectChatsStore } from '../direct-chats/direct-chats.store';
 import { IUserSafe } from '@konvoez/shared';
 import { icons } from '@constants';
 
@@ -70,6 +71,8 @@ describe('DirectComponent', () => {
   const isOnline = signal(false);
   const lastSeenAt = signal<Date | null>(null);
   const view = signal<'call' | 'chat'>('chat');
+  const persistedChatIds = signal<number[]>([]);
+  const pinnedUserIds = signal<number[]>([]);
 
   const mockDirectStore = {
     recipientId,
@@ -115,6 +118,8 @@ describe('DirectComponent', () => {
     isOnline.set(false);
     lastSeenAt.set(null);
     view.set('chat');
+    persistedChatIds.set([]);
+    pinnedUserIds.set([]);
 
     await TestBed.configureTestingModule({
       imports: [DirectComponent],
@@ -129,6 +134,13 @@ describe('DirectComponent', () => {
         },
         { provide: Router, useValue: { navigate: routerNavigate } },
         { provide: UserDialogService, useValue: mockUserDialogService },
+        {
+          provide: DirectChatsStore,
+          useValue: {
+            persistedChatIds,
+            pinnedUserIds,
+          },
+        },
       ],
     })
       .overrideComponent(DirectComponent, {
@@ -204,6 +216,23 @@ describe('DirectComponent', () => {
   it('delegates hangup to directStore', () => {
     component['hangup']();
     expect(mockDirectStore.hangup).toHaveBeenCalled();
+  });
+
+  it('shows the chat menu when the direct chat exists on the server', () => {
+    persistedChatIds.set([mockUser.id]);
+    fixture.detectChanges();
+
+    const labels = headerActionButtons().map((button) =>
+      button.textContent?.trim(),
+    );
+    expect(labels.some((label) => label?.includes('GENERAL.MORE'))).toBe(true);
+  });
+
+  it('hides the chat menu for a local chat before the first message', () => {
+    const labels = headerActionButtons().map((button) =>
+      button.textContent?.trim(),
+    );
+    expect(labels.some((label) => label?.includes('GENERAL.MORE'))).toBe(false);
   });
 
   it('renders start call button when not in call and not rejoinable', () => {

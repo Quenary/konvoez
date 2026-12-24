@@ -595,6 +595,19 @@ describe('ChatGateway', () => {
       );
     });
 
+    it('emits unread-marks-changed only to the owner sockets', () => {
+      const payload = {
+        userId: 7,
+        marks: [{ roomId: 10, recipientId: null }],
+      };
+      gateway.onUnreadMarksChanged(payload);
+      expect(serverMock.to).toHaveBeenCalledWith('user:7');
+      expect(serverMock.emit).toHaveBeenCalledWith(
+        EChatEvent.UNREAD_MARKS_CHANGED,
+        payload.marks,
+      );
+    });
+
     it('emits pinned-chats-changed only to the owner sockets', () => {
       const payload = { userId: 7, chatUserIds: [2, 3] };
       gateway.onPinnedChatsChanged(payload);

@@ -19,6 +19,8 @@ import {
   messageDraftUpsertSchema,
   pinChatSchema,
   pinnedChatsReorderSchema,
+  unreadChatMarkSchema,
+  unreadChatMarkListSchema,
 } from '@konvoez/shared';
 
 export class ChatJoinDto extends createZodDto(chatJoinSchema) {}
@@ -75,4 +77,10 @@ export class PinChatDto extends createZodDto(pinChatSchema) {}
 
 export class PinnedChatsReorderDto extends createZodDto(
   pinnedChatsReorderSchema,
+) {}
+
+export class UnreadChatMarkDto extends createZodDto(unreadChatMarkSchema) {}
+
+export class UnreadChatMarkListDto extends createZodDto(
+  unreadChatMarkListSchema,
 ) {}

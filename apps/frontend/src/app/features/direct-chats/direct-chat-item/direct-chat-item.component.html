@@ -4,12 +4,17 @@
   <tui-badged-content
     listItemLeading
     class="chat-badge">
-    @if (!isSelf() && unreadCountsStore.directUnreadCount(_user.id); as count) {
+    @if (unreadCount(); as count) {
       <tui-badge-notification
         size="s"
         tuiSlot="top">
         {{ count > 99 ? '99+' : count }}
       </tui-badge-notification>
+    } @else if (showUnreadMark()) {
+      <tui-badge-notification
+        size="s"
+        tuiSlot="top"
+        [attr.aria-label]="'DIRECT.MARKED_UNREAD' | translate" />
     }
     @if (isOnline()) {
       <tui-badge-notification
