@@ -21,6 +21,8 @@ jest.mock('@mikro-orm/core', () => {
 
 import { AppException } from '@shared/errors/app.exception';
 import { ChatMessagesService } from './chat-messages.service';
+import { ChatPinnedChatsService } from './chat-pinned-chats.service';
+import { ChatUnreadMarksService } from './chat-unread-marks.service';
 import {
   MessageEntity,
   MessageMentionEntity,
@@ -75,10 +77,14 @@ describe('ChatMessagesService', () => {
     claimForMessage: jest.Mock;
   };
   let settingsService: { getValue: jest.Mock };
+  let chatPinnedChatsService: ChatPinnedChatsService;
+  let chatUnreadMarksService: ChatUnreadMarksService;
 
   beforeEach(() => {
     const ctx = createChatTestContext();
     service = ctx.chatMessagesService;
+    chatPinnedChatsService = ctx.chatPinnedChatsService;
+    chatUnreadMarksService = ctx.chatUnreadMarksService;
     messageRepository = ctx.messageRepository;
     messageReadRepository = ctx.messageReadRepository;
     messageReactionRepository = ctx.messageReactionRepository;
@@ -138,6 +144,40 @@ describe('ChatMessagesService', () => {
         ChatDomainEvents.DIRECT_MESSAGE_CREATED,
         expect.anything(),
       );
+    });
+
+    it('clears unread marks after a new default message is created', async () => {
+      const clearMarks = jest
+        .spyOn(chatUnreadMarksService, 'clearMarksForNewMessage')
+        .mockResolvedValue(undefined);
+      const msgId = parse(v7());
+      messageRepository.create.mockReturnValue({
+        id: msgId,
+        sender: { id: mockUser.id, username: mockUser.username },
+        recipient: { id: 2 },
+        room: null,
+        createdAt: new Date(),
+        updatedAt: null,
+        content: 'v1:boxed',
+        searchTokens: { add: jest.fn() },
+      } as unknown as MessageEntity);
+      usersService.findOne.mockResolvedValue({
+        id: 2,
+        username: 'bob',
+      } as never);
+
+      await service.create(mockUser, {
+        attachmentIds: [],
+        content: 'Hello',
+        roomId: null,
+        recipientId: 2,
+      });
+
+      expect(clearMarks).toHaveBeenCalledWith({
+        roomId: null,
+        senderId: mockUser.id,
+        recipientId: 2,
+      });
     });
 
     it('should create a room message successfully', async () => {
@@ -1845,6 +1885,44 @@ describe('ChatMessagesService', () => {
         ChatDomainEvents.MESSAGE_DELETED,
         expect.objectContaining({ id: msgId }),
       );
+    });
+
+    it('drops direct-chat pins after the last message is deleted', async () => {
+      const msgId = v7();
+      const existing = {
+        id: parse(msgId),
+        sender: { id: mockUser.id, username: mockUser.username },
+        recipient: { id: 2 },
+        room: null,
+      } as unknown as MessageEntity;
+      const dropPins = jest
+        .spyOn(chatPinnedChatsService, 'dropPinsForEmptyDirectChat')
+        .mockResolvedValue(undefined);
+
+      messageRepository.findOne.mockResolvedValue(existing);
+
+      await service.delete(mockUser, msgId);
+
+      expect(dropPins).toHaveBeenCalledWith(mockUser.id, 2);
+    });
+
+    it('drops unread marks after the last direct message is deleted', async () => {
+      const msgId = v7();
+      const existing = {
+        id: parse(msgId),
+        sender: { id: mockUser.id, username: mockUser.username },
+        recipient: { id: 2 },
+        room: null,
+      } as unknown as MessageEntity;
+      const dropMarks = jest
+        .spyOn(chatUnreadMarksService, 'dropMarksForEmptyDirectChat')
+        .mockResolvedValue(undefined);
+
+      messageRepository.findOne.mockResolvedValue(existing);
+
+      await service.delete(mockUser, msgId);
+
+      expect(dropMarks).toHaveBeenCalledWith(mockUser.id, 2);
     });
 
     it('should collect recipientUserIds for DM recipient, replyTo sender, and mentions on delete', async () => {

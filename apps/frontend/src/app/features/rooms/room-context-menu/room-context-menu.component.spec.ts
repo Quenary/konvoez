@@ -7,6 +7,8 @@ import { ERoomType, IRoom } from '@konvoez/shared';
 import { RoomsStore } from '@core/stores/rooms.store';
 import { RoomManageService } from '../room-manage.service';
 import { RoomContextMenuComponent } from './room-context-menu.component';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
+import { provideRouter, Router } from '@angular/router';
 
 describe('RoomContextMenuComponent', () => {
   let fixture: ComponentFixture<RoomContextMenuComponent>;
@@ -32,6 +34,7 @@ describe('RoomContextMenuComponent', () => {
   const editRoom = vi.fn().mockResolvedValue(undefined);
   const deleteRoom = vi.fn();
   const moveRoom = vi.fn();
+  const mark = vi.fn();
   const chatRooms = signal<IRoom[]>([
     mockRoom,
     { ...mockRoom, id: 2, name: 'random', order: 1 },
@@ -48,6 +51,8 @@ describe('RoomContextMenuComponent', () => {
       imports: [RoomContextMenuComponent],
       providers: [
         provideTranslateService(),
+        provideRouter([{ path: 'chat/:id', children: [] }]),
+        { provide: UnreadMarksStore, useValue: { mark } },
         {
           provide: RoomManageService,
           useValue: {
@@ -96,8 +101,8 @@ describe('RoomContextMenuComponent', () => {
 
   it('disables move up for first item and enables move down', () => {
     const buttons = fixture.nativeElement.querySelectorAll('button[tuiOption]');
-    expect(buttons[1].disabled).toBe(true);
-    expect(buttons[2].disabled).toBe(false);
+    expect(buttons[2].disabled).toBe(true);
+    expect(buttons[3].disabled).toBe(false);
   });
 
   it('triggers moveRoom down and emits closeMenu on move down click', () => {
@@ -105,7 +110,7 @@ describe('RoomContextMenuComponent', () => {
     component.closeMenu.subscribe(closeSpy);
 
     const buttons = fixture.nativeElement.querySelectorAll('button[tuiOption]');
-    buttons[2].click();
+    buttons[3].click();
 
     expect(moveRoom).toHaveBeenCalledWith(mockRoom, 'down');
     expect(closeSpy).toHaveBeenCalledOnce();
@@ -119,9 +124,9 @@ describe('RoomContextMenuComponent', () => {
     component.closeMenu.subscribe(closeSpy);
 
     const buttons = fixture.nativeElement.querySelectorAll('button[tuiOption]');
-    expect(buttons[1].disabled).toBe(false);
-    expect(buttons[2].disabled).toBe(true);
-    buttons[1].click();
+    expect(buttons[2].disabled).toBe(false);
+    expect(buttons[3].disabled).toBe(true);
+    buttons[2].click();
 
     expect(moveRoom).toHaveBeenCalledWith(mockRoom, 'up');
     expect(closeSpy).toHaveBeenCalledOnce();
@@ -132,7 +137,7 @@ describe('RoomContextMenuComponent', () => {
     component.closeMenu.subscribe(closeSpy);
 
     const buttons = fixture.nativeElement.querySelectorAll('button[tuiOption]');
-    await buttons[3].click();
+    await buttons[4].click();
 
     expect(editRoom).toHaveBeenCalledWith(mockRoom);
     expect(closeSpy).toHaveBeenCalledOnce();
@@ -143,8 +148,8 @@ describe('RoomContextMenuComponent', () => {
     component.closeMenu.subscribe(closeSpy);
 
     const buttons = fixture.nativeElement.querySelectorAll('button[tuiOption]');
-    expect(buttons[4].style.color).toBe('var(--tui-status-negative)');
-    buttons[4].click();
+    expect(buttons[5].style.color).toBe('var(--tui-status-negative)');
+    buttons[5].click();
 
     expect(deleteRoom).toHaveBeenCalledWith(mockRoom);
     expect(closeSpy).toHaveBeenCalledOnce();
@@ -155,8 +160,56 @@ describe('RoomContextMenuComponent', () => {
     fixture.detectChanges();
 
     const buttons = fixture.nativeElement.querySelectorAll('button[tuiOption]');
-    expect(buttons.length).toBe(1);
+    expect(buttons.length).toBe(2);
     expect(buttons[0].textContent).toContain('ROOMS.DETAILS');
+    expect(buttons[1].textContent).toContain('ROOMS.MARK_UNREAD');
+  });
+
+  it('marks a text room unread and closes the open chat', async () => {
+    const closeSpy = vi.fn();
+    component.closeMenu.subscribe(closeSpy);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl(`/chat/${mockRoom.id}`);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const buttons = fixture.nativeElement.querySelectorAll('button[tuiOption]');
+    buttons[1].click();
+
+    expect(mark).toHaveBeenCalledWith({
+      roomId: mockRoom.id,
+      recipientId: null,
+    });
+    expect(navigate).toHaveBeenCalledWith(['/chat']);
+    expect(closeSpy).toHaveBeenCalledOnce();
+  });
+
+  it('does not leave the list when marking a room that is not open', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const buttons = fixture.nativeElement.querySelectorAll('button[tuiOption]');
+    buttons[1].click();
+
+    expect(mark).toHaveBeenCalledWith({
+      roomId: mockRoom.id,
+      recipientId: null,
+    });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('hides mark as unread for a voice room', () => {
+    fixture.componentRef.setInput('room', {
+      ...mockRoom,
+      type: ERoomType.VOICE,
+    });
+    fixture.detectChanges();
+
+    const labels = [
+      ...fixture.nativeElement.querySelectorAll('button[tuiOption]'),
+    ].map((button: HTMLButtonElement) => button.textContent);
+    expect(labels.some((label) => label?.includes('ROOMS.MARK_UNREAD'))).toBe(
+      false,
+    );
   });
 
   it('does not invoke moveRoom when canMoveUp or canMoveDown is false', () => {

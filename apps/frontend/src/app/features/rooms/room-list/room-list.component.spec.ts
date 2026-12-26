@@ -16,6 +16,7 @@ import { RoomsStore } from '@core/stores/rooms.store';
 import { UsersStore } from '@core/stores/users.store';
 import { VoiceLobbyStore } from '@core/voice/voice-lobby.store';
 import { UnreadCountsStore } from '@core/chat/unread-counts.store';
+import { UnreadMarksStore } from '@core/chat/unread-marks.store';
 import { MessageDraftsStore } from '@shared/components/chat/message-drafts.store';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { RoomListComponent } from './room-list.component';
@@ -108,7 +109,6 @@ describe('RoomListComponent', () => {
     deleteRoom: vi.fn(),
     reorderRooms: vi.fn(),
   };
-
   beforeEach(async () => {
     lobby.set({});
     drafts.set({});
@@ -138,6 +138,10 @@ describe('RoomListComponent', () => {
             roomMentions: signal<Record<number, number>>({}),
             roomUnreadCount: vi.fn().mockReturnValue(0),
           },
+        },
+        {
+          provide: UnreadMarksStore,
+          useValue: { markedRoomIds: signal(new Set<number>()) },
         },
         {
           provide: Sanitizer,

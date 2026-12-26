@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   signal,
@@ -8,7 +9,7 @@ import {
 } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { TranslatePipe } from '@ngx-translate/core';
-import { TuiButton, TuiGroup, TuiHint } from '@taiga-ui/core';
+import { TuiButton, TuiDropdown, TuiGroup, TuiHint } from '@taiga-ui/core';
 import { IUserSafe } from '@konvoez/shared';
 import { selectCurrentUser } from '@core/auth/auth.selectors';
 import { ChatComponent } from '@shared/components/chat/chat.component';
@@ -17,6 +18,8 @@ import { VoiceRoomShellComponent } from '@shared/components/voice-room/voice-roo
 import { takeInitialQueryParam } from '@shared/functions/take-initial-query-param.function';
 import { UserDialogService } from '@shared/user-dialog/user-dialog.service';
 import { DirectStore } from './direct.store';
+import { DirectChatsStore } from '../direct-chats/direct-chats.store';
+import { DirectChatContextMenuComponent } from '../direct-chats/direct-chat-context-menu/direct-chat-context-menu.component';
 
 import { icons } from '@constants';
 
@@ -27,9 +30,11 @@ import { icons } from '@constants';
     VoiceRoomShellComponent,
     PulseIndicatorComponent,
     TuiButton,
+    TuiDropdown,
     TuiHint,
     TranslatePipe,
     TuiGroup,
+    DirectChatContextMenuComponent,
   ],
   providers: [DirectStore],
   templateUrl: './direct.component.html',
@@ -40,6 +45,7 @@ export class DirectComponent {
   private readonly ngrxStore = inject(Store);
   private readonly userDialogService = inject(UserDialogService);
   protected readonly directStore = inject(DirectStore);
+  private readonly directChatsStore = inject(DirectChatsStore);
 
   private readonly currentUser = this.ngrxStore.selectSignal(selectCurrentUser);
 
@@ -58,6 +64,15 @@ export class DirectComponent {
   protected readonly lastSeenAt = this.directStore.lastSeenAt;
   protected readonly canRejoinCall = this.directStore.canRejoinCall;
   protected readonly view = this.directStore.view;
+  protected readonly canOpenChatMenu = computed(() => {
+    const id = this.recipientId();
+    const persistedChatIds = this.directChatsStore.persistedChatIds();
+    const pinnedUserIds = this.directChatsStore.pinnedUserIds();
+    if (id == null) {
+      return false;
+    }
+    return persistedChatIds.includes(id) || pinnedUserIds.includes(id);
+  });
 
   protected readonly targetMessageId = takeInitialQueryParam('message');
   /**

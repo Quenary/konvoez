@@ -18,7 +18,7 @@ After the device sleeps or the tab is backgrounded, sockets may look connected w
 A `connect` that follows a `disconnect` (`socketReconnected$`) refetches what may have been missed:
 
 - The open chat re-sends `JOIN` (the server forgets a dropped socket's room) and loads messages newer than the last known one, using the regular newer-page loading. A chat scrolled into history or in search mode only rejoins.
-- Unread counts, direct chats and rooms are reloaded.
+- Unread counts, unread marks, direct chats, pinned direct chats and rooms are reloaded.
 
 ## Pull to refresh
 

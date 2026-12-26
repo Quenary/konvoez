@@ -1,0 +1,25 @@
+<tui-data-list>
+  <tui-opt-group
+    [label]="
+      isSelf() ? ('DIRECT.SAVED_MESSAGES' | translate) : user().username
+    ">
+    @if (canMarkUnread()) {
+      <button
+        tuiOption
+        [iconEnd]="icons['message-circle']"
+        type="button"
+        (click)="onMarkUnread()">
+        {{ 'DIRECT.MARK_UNREAD' | translate }}
+      </button>
+    }
+    @if (canTogglePin()) {
+      <button
+        tuiOption
+        [iconEnd]="isPinned() ? icons['pin-off'] : icons.pin"
+        type="button"
+        (click)="onTogglePin()">
+        {{ (isPinned() ? 'DIRECT.UNPIN' : 'DIRECT.PIN') | translate }}
+      </button>
+    }
+  </tui-opt-group>
+</tui-data-list>

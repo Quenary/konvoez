@@ -13,6 +13,8 @@ import {
   MessageSearchTokenEntity,
   PinnedMessageEntity,
   MessageDraftEntity,
+  PinnedChatEntity,
+  UnreadChatMarkEntity,
 } from './chat.entity';
 import { AttachmentsModule } from '../attachments/attachments.module';
 import { SettingsModule } from '../settings/settings.module';
@@ -26,6 +28,8 @@ import { ChatDraftsService } from './chat-drafts.service';
 import { ChatReactionsService } from './chat-reactions.service';
 import { ChatReadsService } from './chat-reads.service';
 import { ChatPinnedService } from './chat-pinned.service';
+import { ChatPinnedChatsService } from './chat-pinned-chats.service';
+import { ChatUnreadMarksService } from './chat-unread-marks.service';
 import { ChatMessagesService } from './chat-messages.service';
 
 @Module({
@@ -38,6 +42,8 @@ import { ChatMessagesService } from './chat-messages.service';
       MessageSearchTokenEntity,
       PinnedMessageEntity,
       MessageDraftEntity,
+      PinnedChatEntity,
+      UnreadChatMarkEntity,
     ]),
     AttachmentsModule,
     SettingsModule,
@@ -58,6 +64,8 @@ import { ChatMessagesService } from './chat-messages.service';
     ChatReactionsService,
     ChatReadsService,
     ChatPinnedService,
+    ChatPinnedChatsService,
+    ChatUnreadMarksService,
     ChatMessagesService,
   ],
 })

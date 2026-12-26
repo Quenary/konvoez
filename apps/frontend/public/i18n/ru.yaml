@@ -113,6 +113,11 @@ DIRECT:
   START_CHAT: Начать диалог
   USER_LIST: Список пользователей
   NO_USERS_FOUND: Пользователи не найдены
+  PINNED: Закрепленные
+  PIN: Закрепить
+  UNPIN: Открепить
+  MARK_UNREAD: Отметить как непрочитанное
+  MARKED_UNREAD: Отмечено как непрочитанное
 CALL:
   START_CALL: Начать звонок
   JOIN_CALL: Присоединиться
@@ -227,6 +232,8 @@ ROOMS:
   EMPTY_TEXT_ROOMS: Нет текстовых комнат
   EMPTY_VOICE_ROOMS: Нет голосовых комнат
   UNREAD_MENTIONS: Непрочитанные упоминания
+  MARK_UNREAD: Отметить как непрочитанное
+  MARKED_UNREAD: Отмечено как непрочитанное
   SEARCH_MESSAGES: Поиск сообщений...
   DELETED_MESSAGE: Удаленное сообщение
   ORIGINAL_MESSAGE_DELETED: Оригинальное сообщение было удалено

@@ -24,8 +24,8 @@ All versions: [desktop releases](https://github.com/Quenary/konvoez/releases?q=d
 - **Single-Server Model**: An application instance is a complete standalone server with its own text and voice rooms.
 - **Voice Rooms**: Low-latency voice over WebRTC and the Mediasoup SFU, with noise suppression.
 - **Camera & Screen Sharing**: Camera and screen streams in voice rooms and calls.
-- **Direct Messages & Calls**: Private one-to-one chats and calls.
-- **Text Chat**: Rich-text messages with replies, reactions, pinned messages, `@mentions` and file attachments.
+- **Direct Messages & Calls**: Private one-to-one chats and calls. Direct chats can be pinned, reordered, and marked unread.
+- **Text Chat**: Rich-text messages with replies, reactions, pinned messages, `@mentions` and file attachments. Text rooms can be marked unread.
 - **Encrypted Messages**: Message text is encrypted at rest on the server with AES-256-GCM.
 - **Two-Factor Authentication**: TOTP (RFC 6238) with authenticator apps and single-use recovery codes.
 - **Notifications**: Web Push and native desktop notifications.
@@ -101,6 +101,7 @@ To update the prebuilt image, run `docker compose pull && docker compose up -d`.
 - [Password Recovery](docs/PASSWORD_RECOVERY.md)
 - [Email Verification](docs/EMAIL_VERIFICATION.md)
 - [Rooms](docs/ROOMS.md)
+- [Direct chats](docs/DIRECT_CHATS.md)
 - [Chat reading](docs/CHAT_READING.md)
 - [Mentions](docs/MENTIONS.md)
 - [Notifications](docs/NOTIFICATIONS.md)

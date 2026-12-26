@@ -27,6 +27,28 @@
         (initialMessageApplied)="releaseMessageJump()"
         (headerClick)="openDetails()">
         <div chatHeaderActions>
+          @if (canOpenChatMenu() && user(); as menuUser) {
+            <button
+              tuiIconButton
+              appearance="flat"
+              size="s"
+              [iconStart]="icons['ellipsis-vertical']"
+              type="button"
+              tuiDropdownAuto
+              [tuiDropdown]="directChatContextMenu"
+              [tuiDropdownSided]="true"
+              tuiHintAppearance="floating"
+              [tuiHint]="'GENERAL.MORE' | translate">
+              {{ 'GENERAL.MORE' | translate }}
+            </button>
+            <ng-template
+              #directChatContextMenu
+              let-close>
+              <app-direct-chat-context-menu
+                [user]="menuUser"
+                (closeMenu)="close()" />
+            </ng-template>
+          }
           @if (!isSelf() && user(); as directUser) {
             @if (isCurrentDirectCallActive()) {
               <div tuiGroup>

@@ -8,6 +8,8 @@ import type {
   TChatMessagesRead,
   TChatMessagesUnpinnedAll,
   TChatReactionUpdated,
+  IPinnedChatsChanged,
+  IUnreadChatMarksChanged,
 } from '@konvoez/shared';
 import { createDomainEventEmitter } from '@shared/events';
 
@@ -28,6 +30,8 @@ export const ChatDomainEvents = {
   REACTION_REMOVED: 'chat.reaction.removed',
   MESSAGE_NOTIFICATION_UPDATED: 'chat.message.notification-updated',
   DRAFT_UPDATED: 'chat.draft.updated',
+  PINNED_CHATS_CHANGED: 'chat.pinned-chats.changed',
+  UNREAD_MARKS_CHANGED: 'chat.unread-marks.changed',
 } as const;
 
 export type TChatDomainEvent =
@@ -116,6 +120,14 @@ export type TChatDomainPayloadMap = {
   [ChatDomainEvents.DRAFT_UPDATED]: {
     userId: number;
     draft: IMessageDraft;
+  };
+  [ChatDomainEvents.PINNED_CHATS_CHANGED]: {
+    userId: number;
+    chatUserIds: IPinnedChatsChanged;
+  };
+  [ChatDomainEvents.UNREAD_MARKS_CHANGED]: {
+    userId: number;
+    marks: IUnreadChatMarksChanged;
   };
 };
 

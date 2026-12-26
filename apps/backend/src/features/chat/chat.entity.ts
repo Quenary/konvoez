@@ -213,6 +213,66 @@ export class MessageDraftEntity extends MessageDraftEntitySchema.class {}
 
 MessageDraftEntitySchema.setClass(MessageDraftEntity);
 
+export const PinnedChatEntitySchema = defineEntity({
+  name: 'PinnedChatEntity',
+  tableName: 'pinned_chats',
+  uniques: [{ properties: ['user', 'chatUser'] }],
+  indexes: [{ properties: ['user', 'position'] }],
+  properties: {
+    id: p.integer().primary().autoincrement(),
+    user: () =>
+      p.manyToOne(UserEntitySchema).deleteRule('cascade').fieldName('user_id'),
+    chatUser: () =>
+      p
+        .manyToOne(UserEntitySchema)
+        .deleteRule('cascade')
+        .fieldName('chat_user_id'),
+    position: p.integer(),
+  },
+});
+
+export class PinnedChatEntity extends PinnedChatEntitySchema.class {}
+
+PinnedChatEntitySchema.setClass(PinnedChatEntity);
+
+export const UnreadChatMarkEntitySchema = defineEntity({
+  name: 'UnreadChatMarkEntity',
+  tableName: 'unread_chat_marks',
+  uniques: [
+    { properties: ['user', 'room'] },
+    { properties: ['user', 'recipient'] },
+  ],
+  properties: {
+    id: p.integer().primary().autoincrement(),
+    user: () =>
+      p.manyToOne(UserEntitySchema).deleteRule('cascade').fieldName('user_id'),
+    room: () =>
+      p
+        .manyToOne(RoomEntitySchema)
+        .nullable()
+        .deleteRule('cascade')
+        .fieldName('room_id'),
+    recipient: () =>
+      p
+        .manyToOne(UserEntitySchema)
+        .nullable()
+        .deleteRule('cascade')
+        .fieldName('recipient_id'),
+  },
+});
+
+export class UnreadChatMarkEntity extends UnreadChatMarkEntitySchema.class {}
+
+UnreadChatMarkEntitySchema.setClass(UnreadChatMarkEntity);
+
+UnreadChatMarkEntitySchema.addHook('beforeCreate', (ev) => {
+  assertUnreadChatMarkTarget(ev.entity);
+});
+
+UnreadChatMarkEntitySchema.addHook('beforeUpdate', (ev) => {
+  assertUnreadChatMarkTarget(ev.entity);
+});
+
 MessageDraftEntitySchema.addHook('beforeCreate', (ev) => {
   assertDraftTarget(ev.entity);
 });
@@ -229,6 +289,19 @@ function assertDraftTarget(entity: {
   const hasRecipient = entity.recipient != null;
   if (hasRoom === hasRecipient) {
     throw new Error('Draft must target either a room or a recipient');
+  }
+}
+
+function assertUnreadChatMarkTarget(entity: {
+  room?: unknown;
+  recipient?: unknown;
+}): void {
+  const hasRoom = entity.room != null;
+  const hasRecipient = entity.recipient != null;
+  if (hasRoom === hasRecipient) {
+    throw new Error(
+      'Unread chat mark must target either a room or a recipient',
+    );
   }
 }
 
