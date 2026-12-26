@@ -1,3 +1,10 @@
+## 2.4.0 (2026-12-26)
+
+### Features
+
+- **server:** mark chats as unread ([#92](https://github.com/Quenary/konvoez/issues/92))
+- **server:** pin direct chats ([4f516a4f](https://github.com/Quenary/konvoez/commit/4f516a4f))
+
 ## 2.3.0 (2026-12-10)
 
 ### Features
